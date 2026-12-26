@@ -223,14 +223,16 @@ function askNew(){
 function startCase(seed,opts){
   const lvl=opts.level||level();
   CASE=E.buildCase(seed,lvl);
-  ST={seed,level:lvl,startedAt:Date.now(),pinned:[],notes:'',state:E.newState(),solved:false,answer:null,unlocked:[],daily:!!opts.daily,gone:[],tutorial:!!opts.tutorial,step:0};
+  ST={seed,level:lvl,startedAt:Date.now(),pinned:[],notes:'',state:Object.assign(E.newState(),{seed:seed}),solved:false,answer:null,unlocked:[],daily:!!opts.daily,gone:[],tutorial:!!opts.tutorial,step:0};
   P.active=ST; save();
   TAB='evidence'; go('case'); SFX.sting();
 }
 function resumeCase(){
   const a=P.active; if(!a)return;
   CASE=E.buildCase(a.seed,a.level);
-  ST=a; if(!ST.state)ST.state=E.newState(); if(!ST.unlocked)ST.unlocked=[]; if(!ST.gone)ST.gone=[];
+  ST=a; if(!ST.state)ST.state=E.newState();
+  if(!ST.state.seed||ST.state.seed!==CASE.seed){ST.state=Object.assign(E.newState(),{seed:CASE.seed});ST.pinned=[];ST.unlocked=[];ST.gone=[];}
+  if(!ST.unlocked)ST.unlocked=[]; if(!ST.gone)ST.gone=[];
   const spent=(Date.now()-ST.startedAt)/1000;
   if(spent>CASE.clockSec*0.9){ST.startedAt=Date.now()-Math.round(CASE.clockSec*0.35)*1000;}
   TAB='evidence'; go('case');
