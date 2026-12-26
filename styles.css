@@ -211,3 +211,29 @@ p{margin:0;line-height:1.95}
   padding-bottom:4px;border-bottom:3px double var(--rule);text-transform:uppercase}
 .case-stamp{position:static;display:inline-block;margin:8px 0 0;transform:rotate(-3deg)}
 .case-head .line1{border-bottom:0;padding-bottom:0}
+
+/* ---------- reconstruction sheet ---------- */
+.fb .stage.recon{background:var(--paper);border:1px solid #0a0806;padding:20px 18px 26px}
+.rhead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;border-bottom:1px solid var(--rule);padding-bottom:8px}
+.recon .lab{font-family:var(--mono);font-size:8.5px;letter-spacing:2.2px;color:var(--stamp);text-transform:uppercase}
+.rstamp{font-family:var(--serif);font-size:9px;color:var(--stamp);border:1px solid var(--stamp);padding:1px 6px;transform:rotate(-4deg);white-space:nowrap}
+.rsub{font-family:var(--mono);font-size:9.5px;color:var(--pencil);margin:9px 0 14px}
+.rbeats{border-right:1px solid var(--rule);padding-right:12px;margin-bottom:14px}
+.rbeat{padding:9px 0;opacity:.42;transition:opacity .25s,border-color .25s;border-bottom:1px dotted var(--rule)}
+.rbeat:last-child{border-bottom:0}
+.rbeat.on{opacity:1;border-right:2px solid var(--stamp);margin-right:-13px;padding-right:12px}
+.rbeat .rt{display:block;font-family:var(--mono);font-size:8px;letter-spacing:1.8px;color:var(--pencil);margin-bottom:4px}
+.rbeat p{font-family:var(--serif);font-size:14.5px;line-height:1.95;color:#241f19}
+.rbar{width:100%;-webkit-appearance:none;height:2px;background:var(--rule);outline:0;margin:4px 0 12px}
+.rbar::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--stamp)}
+.rctl{display:flex;gap:6px;margin-bottom:18px}
+.rctl button{flex:1;padding:9px 6px;border:1px solid var(--rule);background:#eee4cf;font-size:11.5px;color:var(--ink2)}
+.rlabel{font-family:var(--mono);font-size:8px;letter-spacing:2.2px;color:var(--pencil);margin-bottom:8px}
+.rmarks{display:flex;flex-wrap:wrap;gap:6px}
+.rmark{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--rule);background:#eee4cf;padding:7px 10px;font-size:11.5px;color:var(--ink2)}
+.rmark b{font-family:var(--mono);font-size:8.5px;color:var(--stamp);border:1px solid var(--stamp);width:15px;height:15px;display:flex;align-items:center;justify-content:center}
+.rmark.seen{background:rgba(156,58,44,.09);border-color:var(--stamp)}
+.recon .spotbox{border:1px solid var(--ink);background:#f4ecd9;padding:12px;margin-top:12px}
+.recon .spotbox h4{margin:0 0 6px;font-family:var(--mono);font-size:8.5px;letter-spacing:1.6px;color:var(--stamp)}
+.recon .spotbox p{font-family:var(--serif);font-size:14.5px;line-height:1.95;color:#241f19}
+.recon .btn-ghost{border-color:var(--ink);color:var(--ink)}
