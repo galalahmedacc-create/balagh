@@ -158,6 +158,7 @@ function renderHome(){
               :`<button class="btn btn-primary" data-a="daily">افتح الملف</button>`}
      <div class="row">
        <button class="btn btn-ghost" data-a="new">قضية جديدة دلوقتي</button>
+       <button class="btn btn-ghost" data-a="tut">علّمني اللعبة من الأول</button>
      </div>
      <div class="small" style="margin-top:12px">قضية النهاردة بتتغير كل يوم. اللي بتفتحه بنفسك بيتحسب في ملفك برضه.</div>
    </div>
@@ -189,6 +190,7 @@ function wireHome(){
     const a=b.dataset.a; haptic(10);
     if(a==='daily'){ac();SFX.open();startCase(P.todaySeed||todayKey(),{daily:true});}
     if(a==='new'){ac();SFX.tap();askNew();}
+    if(a==='tut'){ac();SFX.open();P.active=null;save();startCase(9,{tutorial:true});}
     if(a==='resume'){resumeCase();}
     const cl=b.dataset.cold;
     if(cl!==undefined&&cl!==''){const c=P.cold[+cl];if(c){ac();SFX.open();startCase(c.seed,{level:Math.min(6,c.level+1),cold:true});}}
@@ -588,6 +590,7 @@ function commitInner(id){
     P.cold.push({seed:CASE.seed,level:CASE.level,title:CASE.title,place:CASE.place,
       day:fmtDay(new Date()),returnAt:dayNum()+7,missed:s.name,culprit:CASE.culpritName});
   } else if(P.cold&&P.cold.length){P.cold=P.cold.filter(c=>c.seed!==CASE.seed);}
+  if(ST.tutorial)P.tutorialDone=1;
   P.active=null; P.todaySeed=P.todaySeed||tk; save();
   reveal(ok,id);
 }
@@ -724,7 +727,7 @@ if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.se
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
 window.addEventListener('beforeunload',save);
 if(P.todaySeed!==todayKey()){P.todaySeed=todayKey();save();}
-if(P.active&&!P.active.solved){resumeCase();}
-else if(!P.seen){P.seen=1;save();startCase(9,{tutorial:true});}
+if(!P.tutorialDone&&!(P.active&&P.active.tutorial)){P.active=null;save();startCase(9,{tutorial:true});}
+else if(P.active&&!P.active.solved){resumeCase();}
 else{go('home');}
 })();
