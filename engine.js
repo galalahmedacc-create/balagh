@@ -352,7 +352,41 @@ function ask(C,charId,q,state){
   state.log.push({charId,topic:mt.topic,text:out.text,ts:Date.now(),shift:out.shift});
   return out;
 }
+
+/* ---------- flashback reconstruction ---------- */
+function buildFlash(C,sid){
+  const s=C.cast.find(x=>x.id===sid), isC=sid===C.culprit;
+  const mine=C.evidence.filter(e=>e.about===sid);
+  const atScene=mine.find(e=>e.atScene===true);
+  const support=mine.find(e=>e.atScene===false);
+  const physical=C.evidence.find(e=>e.kind==='trace'&&e.atScene===true);
+  const missing=C.evidence.find(e=>e.kind==='absence');
+  const doc=C.evidence.find(e=>e.kind==='doc'&&!e.about);
+  const spots=[
+    {x:50,y:13,label:'الساعة',detail:isC
+      ? 'الساعة في المشهد '+C.timeLabel+'. '+s.name+' بيقول إنه كان '+s.claim+' الساعة '+s.claimTime+'، والساعة دي مش بتسيب مجال.'
+      : 'الساعة '+C.timeLabel+'. الوقت اللي الكل متفق عليه.',
+     ev:atScene?atScene.id:null},
+    {x:84,y:58,label:'الباب',detail:isC
+      ? (atScene?atScene.text:'الباب ده اللي دخل منه اللي عمل الحاجة.')
+      : (support?support.text:'محدش شاف '+s.name+' يدخل من هنا، وكلامه متساند بحاجة تانية.'),
+     ev:atScene?atScene.id:(support?support.id:null)},
+    {x:40,y:70,label:missing?'اللي ناقص':physical?'الأثر':'الكاونتر',
+     detail:missing?missing.text:physical?physical.text:(doc?doc.text:'مفيش حاجة غريبة هنا.'),
+     ev:missing?missing.id:(physical?physical.id:(doc?doc.id:null))},
+    {x:20,y:32,label:'الشباك',detail:doc?doc.text:'النور جايّ من هنا، واللي واقف جنبه بيبان.',
+     ev:doc?doc.id:null}
+  ].filter(x=>x.detail);
+  const beats=[
+    {p:0.00,text:'المشهد قبل الحادثة بدقيقتين. '+s.name+' بيقول: «أنا كنت '+s.claim+'».'},
+    {p:0.34,text:'الساعة بتقرب من '+C.timeLabel+'. اللي في المكان بيتحرك، والباب بيتفتح ويقفل.'},
+    {p:0.62,text:isC?'لحظة الحادثة. المشهد مش متطابق مع كلامه — بص على الساعة والباب.':'لحظة الحادثة. كلامه لسه واقف على رجليه.'},
+    {p:1.00,text:isC?'الفرق بين اللي قاله واللي حصل هو الدليل. ثبّت اللي شفته.':'مفيش حاجة بتحطه جوه المكان في الدقيقة دي.'}
+  ];
+  return {name:s.name,role:s.role,isCulprit:isC,spots,beats,voice:s.voice};
+}
+
 const IQ={newState,ask,tone,matchTopic};
-root.ENGINE={buildCase,solve,verify,norm,ar,clock,newState,ask,tone,matchTopic,REG};
+root.ENGINE={buildCase,solve,verify,norm,ar,clock,newState,ask,tone,matchTopic,REG,buildFlash};
 if(typeof module!=='undefined')module.exports=root.ENGINE;
 })(typeof globalThis!=='undefined'?globalThis:this);
