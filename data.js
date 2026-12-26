@@ -112,13 +112,7 @@ D.traces = [
 ];
 
 
-/* register: how each kind of person addresses a stranger, evades, and lies */
-D.address = {
- baladi:['يا بيه','يا معلم','يا حاج','يا ريس'],
- educated:['حضرتك','يا فندم','لو تسمح'],
- shababi:['يا صاحبي','يا برو','يا كابتن'],
- kebir:['يا ابني','يا ولدي','يا بني']
-};
+
 D.roleFlavor = {
  'بواب':{open:['أنا قاعد على البوابة من الصبح، وأنا اللي بشوف كل حاجة داخلة وطالعة.','أنا عارف كل ساكن في العمارة دي بالاسم.'],
    evasive:['أنا ماليش في حكاياتكم دي، أنا راجل بوابة وخلاص.']},
@@ -141,6 +135,51 @@ D.roleFlavor = {
 };
 D.procedure = ['اتعمل محضر في القسم','اتفتح بلاغ في القسم','الورق اتكتب في القسم','اتعمل محضر إثبات حالة'];
 D.neighborhoods = ['شارع الجيش','شارع بورسعيد','ميدان العتبة','حارة الروم','شارع محمد علي','سوق الطويل','شارع الترعة','ميدان الساعة'];
+
+
+/* ------------------------------------------------------------------
+   Speech reference (sourced). See REFERENCE.md for citations.
+   Rules applied in engine.ask():
+   1) Address forms track social hierarchy, not just region: a stranger
+      with authority is addressed up (يا بيه / حضرتك / يا أستاذ); a
+      tradesman only uses يا معلم with a peer, never with the investigator.
+   2) يعني marks the speaker's work to get to the point (stating,
+      elaborating, stressing) - so it belongs where someone is composing
+      an answer or buying a beat, not sprayed at random.
+   3) كده outside the clause is a vagueness marker ("sort of"), which is
+      exactly what evasion sounds like when precision would be dangerous.
+   4) Cornered speakers repair their own wording before they concede:
+      استنى استنى / أنا قلت كده؟ / يعني مش بالظبط, then an oath.
+   5) Evasion has strategies, not just "I don't know": answer another
+      question, invoke God and fate, defend reputation, hand it to a third
+      party, offer hospitality.
+------------------------------------------------------------------ */
+D.address = {
+ baladi:['يا بيه','يا باشا','يا أستاذ'],
+ educated:['حضرتك','يا فندم','لو تسمح يا أستاذ'],
+ shababi:['يا باشا','يا كابتن','يا أستاذ'],
+ kebir:['يا ابني']
+};
+D.peerAddress = {baladi:'يا معلم',educated:'يا أستاذ',shababi:'يا صاحبي',kebir:'يا ابني'};
+D.discourse = {
+ hedge:{baladi:'يعني',educated:'يعني',shababi:'يعني',kebir:'يعني'},
+ vague:{baladi:'كده',educated:'حاجة كده',shababi:'كده',kebir:'كده'},
+ close:{baladi:'خلاص',educated:'خلاص',shababi:'خلصانة',kebir:'خلاص بقى'},
+ insist:{baladi:'بقى',educated:'أصل',shababi:'يعني',kebir:'بقى'},
+ oath:{baladi:'والنبي',educated:'والله',shababi:'والله',kebir:'والنبي العظيم'}
+};
+D.evasion = {
+ baladi:['أنا غلبان، أنا ماليش في الحكايات دي.','الله كريم، وأنا راجل بتاعي واضح.','اسأل غيري، أنا آخر واحد يعرف.','اتفضل اشرب حاجة الأول، وبعدين نتكلم.'],
+ educated:['الموضوع ده مش في نطاق شغلي، بصراحة.','أنا مش عايز أتهم حد من غير دليل.','أنا سمعتي في السوق أهم من الكلام ده.','مش هقدر أضيف حاجة على اللي قلته.'],
+ shababi:['أنا مالي، أنا لسه صغير على الحكايات دي.','بص، أنا مش عايز مشاكل، وخلاص.','اسأل اللي أكبر مني، هما عارفين.','أنا مش فاضي للكلام ده.'],
+ kebir:['يا ابني، أنا عشت سنين ومش هقعد أقول حكايات.','أنا أكبر من الكلام ده، اسأل غيري.','اللي أعرفه قلتُه، والباقي مش بتاعي.']
+};
+D.cornered = [
+ 'استنى استنى… أنا قلت كده؟',
+ 'لأ لأ، مش بالظبط كده، خليني أقولها صح.',
+ 'يعني… مش بالظبط زي ما فهمت.',
+ 'أنا قلت {there}؟ يمكن قلت، بس مش قصدي.'
+];
 
 D.voiceStyles = {
  m_young:{pitch:1.05,rate:1.02}, m_old:{pitch:0.8,rate:0.9},
