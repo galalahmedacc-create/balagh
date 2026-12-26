@@ -548,6 +548,7 @@ function openFlash(sid){
       ${sceneSVG()}
       ${f.spots.map((sp,i)=>`<button class="spot" data-spot="${i}" style="left:${sp.x}%;top:${sp.y}%">${i+1}</button>`).join('')}
     </div>
+    <div class="fbhint">دوس على أي رقم في المشهد — الساعة، الباب، اللي ناقص — واقرا اللي بيقوله</div>
     <div class="fbcap" id="cap">${f.beats[0].text}</div>
     <input class="fbscrub" id="scrub" type="range" min="0" max="1" step="0.005" value="0">
     <div class="fbctl">
