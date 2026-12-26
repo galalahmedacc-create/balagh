@@ -268,6 +268,7 @@ function renderCase(){
        <span class="case-no">ملف #${E.ar(String(CASE.seed).slice(-4))} · ${CASE.daily?'قضية النهاردة':CASE.tutorial?'قضية تعليمية':'قضية مفتوحة'}</span>
        <button class="icon-btn" data-a="home">← الملفات</button>
      </div>
+     <div class="letterhead">مكتب تحقيق خاص · قسم الحوادث · ${CASE.area}</div>
      <h2>${CASE.title}</h2>
      <div class="case-stamp">سرّي — للاستخدام الداخلي</div>
      <div class="case-sub"><span>${CASE.place} — ${CASE.area}</span><span>${CASE.timeLabel}</span><span>${E.ar(CASE.cast.length)} مشتبه</span></div>
