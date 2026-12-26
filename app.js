@@ -104,7 +104,11 @@ function speak(text,voice){
   }catch(e){}
 }
 /* ---------- portraits ---------- */
+function initial(name){const parts=String(name).trim().split(' ');return parts[0]?parts[0][0]:'؟';}
 function portrait(p,size){
+  return '';
+}
+function portraitOld(p,size){
   const skins=['#8d6a52','#a07a5d','#7a5a44','#b18a6a','#6d4f3c','#96705a'];
   const hairs=['#1b1512','#2a1e18','#3a2a20','#141210','#241a14'];
   const sk=skins[p.skin%6], hr=hairs[p.hair%5], bg='#1a2027';
@@ -143,13 +147,13 @@ function renderHome(){
   app.innerHTML=`
    <div class="top">
      <div class="brand"><b>بلاغ</b><i>CASE FILES</i></div>
-     <div class="streak">🔥 <b>${E.ar(P.streak)}</b> يوم متتابع</div>
+     <div class="streak"><b>${E.ar(P.streak)}</b> يوم متتابع</div>
    </div>
    <div class="hero">
      <div class="kicker">قضية النهاردة — ${fmtDay(today)}</div>
      <h1>${CASE&&CASE.seed===dailySeed?CASE.title:'الملف اللي مستنيك'}</h1>
      <div class="meta">
-       <span>📍 ${CASE&&CASE.seed===dailySeed?CASE.place:'قضية جديدة'}</span>
+       <span>${CASE&&CASE.seed===dailySeed?CASE.place:'قضية جديدة'}</span>
        <span>🕵️ مستوى ${E.ar(level())}</span>
        <span>🗂 ${E.ar(P.solved)} قضية اتحلّت</span>
      </div>
@@ -164,7 +168,7 @@ function renderHome(){
    ${(P.cold&&P.cold.length)?`<div class="section-t">ملفات رجعت</div>
      <div class="list">${P.cold.map((c,i)=>{
         const due=dayNum()>=c.returnAt, left=Math.max(0,c.returnAt-dayNum());
-        return `<div class="item"><span class="n">↩</span><span class="t">${c.title}<div class="s">${c.place} · ${c.missed} مشي وساب القضية مفتوحة</div></span>
+        return `<div class="item"><span class="n"></span><span class="t">${c.title}<div class="s">${c.place} · ${c.missed} مشي وساب القضية مفتوحة</div></span>
           ${due?`<button class="icon-btn" data-cold="${i}">افتحها</button>`:`<span class="badge lock">بعد ${E.ar(left)} يوم</span>`}</div>`;}).join('')}</div>`:''}
    <div class="section-t">ملفك</div>
    <div class="list">
@@ -265,12 +269,12 @@ function renderCase(){
        <button class="icon-btn" data-a="home">← الملفات</button>
      </div>
      <h2>${CASE.title}</h2>
-     <div class="case-sub"><span>📍 ${CASE.place} — ${CASE.area}</span><span>🕐 ${CASE.timeLabel}</span><span>👤 ${E.ar(CASE.cast.length)} مشتبه</span></div>
+     <div class="case-sub"><span>${CASE.place} — ${CASE.area}</span><span>${CASE.timeLabel}</span><span>${E.ar(CASE.cast.length)} مشتبه</span></div>
      ${ST.cold?`<div class="verdict bad" style="margin:12px 0 0"><b>القضية رجعت</b>الفاعل مشي المرة اللي فاتت، وحصلت حاجة تانية في نفس المكان. الملف ده مفتوح تاني، والمشتبهين اتغيروا.</div>`:''}
      <div class="brief">${CASE.brief}</div>
      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px">
-       <div class="clock ${cls}" id="clock">⏳ ${t}</div>
-       <button class="icon-btn" data-a="listen-brief">🔊 اسمع القضية</button>
+       <div class="clock ${cls}" id="clock">${t}</div>
+       <button class="icon-btn" data-a="listen-brief">اسمع القضية</button>
      </div>
    </div>
    ${(function(){const c=coachStep();return c?`<div class="coach"><div class="ct">${c.t}</div><button class="btn btn-primary btn-sm" data-a="coachgo">${c.b}</button></div>`:'';})()}
@@ -298,7 +302,7 @@ function startTick(){
   TICK=setInterval(()=>{
     const left=Math.max(0,Math.round(CASE.clockSec-(Date.now()-ST.startedAt)/1000));
     const el=$('#clock');
-    if(el){el.textContent='⏳ '+fmtClock(left);el.className='clock '+(left===0?'dead':left<180?'warn':'');}
+    if(el){el.textContent=''+fmtClock(left);el.className='clock '+(left===0?'dead':left<180?'warn':'');}
     let changed=false;
     CASE.evidence.forEach(e=>{
       if(e.critical||!e.decaySec)return;
@@ -330,10 +334,10 @@ function tabEvidence(){
       <div class="ev-top"><span class="ev-kind">${e.kind==='record'?'سجل':e.kind==='trace'?'أثر':e.kind==='absence'?'نقص':'شهادة'}</span><span class="ev-title">${e.title}</span></div>
       <p>${e.text}</p>
       <div class="ev-foot">
-        <button class="icon-btn ${pin?'on':''}" data-pin="${e.id}">${pin?'📌 مثبت':'📌 ثبّت'}</button>
+        <button class="icon-btn ${pin?'on':''}" data-pin="${e.id}">${pin?'مثبت':'ثبّت'}</button>
         <div style="display:flex;gap:8px;align-items:center">
-          ${left!==null?`<span class="ev-timer ${left<60?'warn':''}">⏳ ${fmtClock(left)}</span>`:''}
-          <button class="icon-btn" data-say="${e.id}">🔊</button>
+          ${left!==null?`<span class="ev-timer ${left<60?'warn':''}">${fmtClock(left)}</span>`:''}
+          <button class="icon-btn" data-say="${e.id}">اسمع</button>
         </div>
       </div>
     </div>`;
@@ -345,7 +349,7 @@ function tabPeople(){
     const h=ST.state.hostility[s.id]||0;
     const asked=ST.state.log.filter(x=>x.charId===s.id&&!x.me).length;
     return `<div class="who ${h>=3?'hostile':''}">
-      <div class="por">${portrait(s.portrait,'p'+s.id)}</div>
+      <div class="por"><span>${initial(s.name)}</span></div>
       <div class="info">
         <div class="nm">${s.name}</div>
         <div class="rl">${s.role} · ${s.register}${asked?` · ${E.ar(asked)} سؤال`:''}</div>
@@ -364,13 +368,13 @@ function tabTalk(){
    <div class="chips">
      ${CASE.cast.map(c=>`<button class="chip ${c.id===id?'on':''}" data-talk="${c.id}">${c.name.split(' ')[0]}</button>`).join('')}
    </div>
-   <div style="display:flex;justify-content:flex-end;margin-bottom:8px"><button class="icon-btn" data-flash="${id}">مشهد بعينه</button></div>
+   <div style="display:flex;justify-content:flex-end;margin-bottom:8px"><button class="icon-btn" data-flash="${id}">إعادة المشهد</button></div>
    <div class="chat" id="chat">
      ${log.length?log.map(x=>x.me
         ?`<div class="bub me">${x.text}</div>`
         :`<div class="bub them"><span class="who-s">${s.name}</span>${x.text}
-           ${x.shift?`<div class="shift">↔ الرواية اتغيرت</div>`:''}
-           <div class="act"><button data-sayt="${x.i}">🔊 اسمع تاني</button></div></div>`).join('')
+           ${x.shift?`<div class="shift">الرواية اتغيرت</div>`:''}
+           <div class="act"><button data-sayt="${x.i}">اسمع تاني</button></div></div>`).join('')
        :`<div class="ghost-note">${s.name} مستني. اسأله بأي طريقة تحب — بالكلام العادي، أو اضغط عليه.</div>`}
      ${shifted?`<div class="ev" style="margin-top:6px"><div class="ev-top"><span class="ev-kind">مقارنة</span><span class="ev-title">الرواية الأولانية</span></div>
         <p>${(log.find(x=>!x.me&&x.topic==='alibi')||{}).text||''}</p></div>`:''}
@@ -392,7 +396,7 @@ function tabAccuse(){
       <p>لو غلطت هقولك إيه اللي ضيّعك، وهتشوف الحقيقة كلها. والقضية هترجعلك بعد أسبوع.</p>
     </div>
     ${CASE.cast.map(s=>`<button class="who ${pick===s.id?'sel':''}" data-acc="${s.id}" style="width:100%;text-align:right;${pick===s.id?'border-color:rgba(201,162,39,.6);background:rgba(201,162,39,.1)':''}">
-        <div class="por">${portrait(s.portrait,'x'+s.id)}</div>
+        <div class="por"><span>${initial(s.name)}</span></div>
         <div class="info"><div class="nm">${s.name}</div><div class="rl">${s.role}</div></div>
         <span class="badge ${pick===s.id?'ok':''}">${pick===s.id?'مختار':'اختار'}</span>
       </button>`).join('')}
@@ -404,7 +408,7 @@ function tabBoard(){
   return `
    <div class="section-t">الحاجات اللي ثبّتها</div>
    <div class="pinlist">
-     ${pins.length?pins.map(e=>`<div class="pin">${e.text}</div>`).join(''):`<div class="ghost-note">لسه مفيش حاجة مثبتة. اضغط 📌 على أي دليل عشان يفضل قصادك.</div>`}
+     ${pins.length?pins.map(e=>`<div class="pin">${e.text}</div>`).join(''):`<div class="ghost-note">لسه مفيش حاجة مثبتة. اضغط على أي دليل عشان يفضل قصادك.</div>`}
    </div>
    <div class="section-t">دفترك</div>
    <textarea class="note" id="note" placeholder="اكتب هنا اللي لاحظته: تناقض، وقت، حاجة ناقصة…">${ST.notes||''}</textarea>
@@ -444,10 +448,10 @@ function helpSheet(){
   overlay.innerHTML=`<div class="sheet"><div class="box">
     <h3>محتاج إيه؟</h3>
     <div class="pick">
-      <button data-h="hint">💡 إيه الخطوة الجاية؟</button>
-      <button data-h="partner">👤 رأي عم فؤاد</button>
-      <button data-h="flash">🎬 إعادة تمثيل المشهد</button>
-      <button data-h="voice">🔊 الصوت المستخدم</button>
+      <button data-h="hint">إيه الخطوة الجاية؟</button>
+      <button data-h="partner">رأي عم فؤاد</button>
+      <button data-h="flash">إعادة تمثيل المشهد</button>
+      <button data-h="voice">الصوت المستخدم</button>
     </div>
     <div class="row"><button class="btn btn-ghost" data-h="close">اقفل</button></div>
   </div></div>`;
@@ -554,7 +558,7 @@ function accuseSheet(){
     <h3>مين الفاعل؟</h3>
     <p class="small">القرار نهائي. لو غلطت هقولك إيه اللي ضيّعك، وهتشوف الحقيقة كلها.</p>
     <div class="pick">
-      ${CASE.cast.map(s=>`<button data-p="${s.id}"><span class="por" style="width:34px;height:34px;border-radius:10px;overflow:hidden;display:inline-block">${portrait(s.portrait,'a'+s.id)}</span> ${s.name} <span class="small">${s.role}</span></button>`).join('')}
+      ${CASE.cast.map(s=>`<button data-p="${s.id}">${s.name} <span class="small">${s.role}</span></button>`).join('')}
     </div>
     <button class="btn btn-primary" data-go="1" disabled style="opacity:.5">اتهمه</button>
     <div class="row"><button class="btn btn-ghost" data-c="1">لسه مش متأكد</button></div>
@@ -607,7 +611,7 @@ function reveal(ok,pickedId){
     <div class="lab" style="margin-top:18px">سلسلة الاستنتاج</div>
     ${CASE.chain.map((st,i)=>`<div class="step" style="animation-delay:${.25+i*.45}s"><span class="no">${E.ar(i+1)}</span><p>${st.text}</p></div>`).join('')}
     <div class="culprit" style="animation-delay:${.3+CASE.chain.length*.45}s">
-      <div class="por">${portrait(c.portrait,'r'+c.id)}</div>
+      <div class="por"><span>${initial(c.name)}</span></div>
       <div><div class="nm">${c.name}</div><div class="rl">${c.role} — هو اللي عملها</div></div>
     </div>
     <div class="row" style="animation:rise .5s ${.6+CASE.chain.length*.45}s forwards;opacity:0">
@@ -712,7 +716,7 @@ function showSpot(i){
   const btn=overlay.querySelector('[data-spot="'+i+'"]'); if(btn)btn.classList.add('seen');
   const box=$('#spotbox');
   box.innerHTML=`<div class="spotbox"><h4>${sp.label}</h4><p>${sp.detail}</p>
-    ${sp.ev?`<div class="row"><button class="btn btn-ghost btn-sm" data-pin2="${sp.ev}">📌 ثبّت في الدفتر</button></div>`:''}</div>`;
+    ${sp.ev?`<div class="row"><button class="btn btn-ghost btn-sm" data-pin2="${sp.ev}">ثبّت في الدفتر</button></div>`:''}</div>`;
   SFX.pin(); haptic(12);
   speak(sp.label+'. '+sp.detail,FB.f.voice);
   box.onclick=e=>{const b=e.target.closest('[data-pin2]');if(!b)return;
