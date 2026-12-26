@@ -170,6 +170,7 @@ function renderHome(){
         const due=dayNum()>=c.returnAt, left=Math.max(0,c.returnAt-dayNum());
         return `<div class="item"><span class="n"></span><span class="t">${c.title}<div class="s">${c.place} · ${c.missed} مشي وساب القضية مفتوحة</div></span>
           ${due?`<button class="icon-btn" data-cold="${i}">افتحها</button>`:`<span class="badge lock">بعد ${E.ar(left)} يوم</span>`}</div>`;}).join('')}</div>`:''}
+   ${P.tutorialDone?'':`<div class="row" style="margin:14px 20px 0"><button class="btn btn-ghost" data-a="tut">لسه ماشفتش الشرح — علّمني اللعبة من الأول</button></div>`}
    <div class="section-t">ملفك</div>
    <div class="list">
      ${h.length?h.map((c,i)=>`<div class="item"><span class="n">#${E.ar(c.no||i+1)}</span>
@@ -258,6 +259,7 @@ function nextAction(){
 
 /* ---------- case screen ---------- */
 function renderCase(){
+  if(CASE&&ST&&CASE.seed!==ST.seed){CASE=E.buildCase(ST.seed,ST.level);}
   const now=Date.now(), left=Math.max(0,Math.round(CASE.clockSec-(now-ST.startedAt)/1000));
   const mm=String(Math.floor(left/60)).padStart(2,'0'), ss=String(left%60).padStart(2,'0');
   const cls=left===0?'dead':left<180?'warn':'';
@@ -709,7 +711,7 @@ if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.se
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
 window.addEventListener('beforeunload',save);
 if(P.todaySeed!==todayKey()){P.todaySeed=todayKey();save();}
-if(!P.tutorialDone&&!(P.active&&P.active.tutorial)){P.active=null;save();startCase(9,{tutorial:true});}
-else if(P.active&&!P.active.solved){resumeCase();}
+if(P.active&&!P.active.solved){resumeCase();}
+else if(!P.tutorialDone){startCase(9,{tutorial:true});}
 else{go('home');}
 })();
