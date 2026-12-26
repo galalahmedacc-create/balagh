@@ -84,7 +84,7 @@ function portrait(p,size){
   const hairs=['#1b1512','#2a1e18','#3a2a20','#141210','#241a14'];
   const sk=skins[p.skin%6], hr=hairs[p.hair%5], bg='#1a2027';
   const y=p.age===0?4:p.age===1?8:12;
-  return '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">'+
+  return '<svg viewBox="4 16 92 84" xmlns="http://www.w3.org/2000/svg">'+
    '<defs><linearGradient id="g'+size+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#232b34"/><stop offset="1" stop-color="#141a20"/></linearGradient></defs>'+
    '<rect width="100" height="100" fill="url(#g'+size+')"/>'+
    '<circle cx="50" cy="118" r="52" fill="#0f1318"/>'+
