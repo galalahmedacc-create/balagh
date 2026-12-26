@@ -184,7 +184,8 @@ function makeTitle(r,C,flavor){
   return r.pick(t[flavor]||t.record);
 }
 function makeBrief(r,C){
-  return 'بلاغ في '+C.place+'، '+C.area+'. الحادثة حصلت حوالي الساعة '+C.timeLabel+'. اللي ضاع: '+C.loss+'. '+
+  const proc=(D.procedure&&D.procedure[r.int(0,D.procedure.length-1)])||'محضر في القسم';
+  return 'بلاغ في '+C.place+'، '+C.area+' — '+proc+'. الحادثة حصلت حوالي الساعة '+C.timeLabel+'. اللي ضاع: '+C.loss+'. '+
    'المكان لسه زي ما هو ومحدش مشي، و'+ar(C.cast.length)+' ناس كانوا موجودين. كلامهم مش متطابق، والوقت بيمشي.';
 }
 function buildKnowledge(r,C,flavor){
@@ -230,6 +231,8 @@ function buildKnowledge(r,C,flavor){
     }
     s.voice=STYLE[s.styleKey]||STYLE.m_mid;
     s.register=reg.tag;
+    const rf=Object.keys(D.roleFlavor||{}).find(k=>norm(s.role).includes(norm(k)));
+    s.flavor=D.roleFlavor&&D.roleFlavor[rf]?D.roleFlavor[rf]:null;
     s.k.alibi=s.k.alibi.map(x=>x);
   });
   if(flavor==='missing'&&C.facts.missing){
@@ -347,6 +350,10 @@ function ask(C,charId,q,state){
     else out.text=arr[idx];
     if(mt.topic==='alibi'&&idx===2&&charId===C.culprit)out.shift=true;
     if(t==='soft'&&host<2){const pre=(REG[s.reg]||REG.baladi).pre[state.asked%3];out.text=pre+out.text;}
+    if(p===1&&s.flavor&&s.flavor.open){out.text=out.text+' '+s.flavor.open[state.asked%s.flavor.open.length];}
+    if(host>=3&&s.flavor&&s.flavor.evasive&&mt.topic==='self'){out.text=s.flavor.evasive[0];}
+    const ad=(D.address&&D.address[s.reg])||D.address.baladi;
+    if(t==='hard'&&host>=2)out.text=ad[state.asked%ad.length]+'، '+out.text;
   }
   if(!out.text)out.text=CONFUSED[state.asked%CONFUSED.length];
   state.log.push({charId,topic:mt.topic,text:out.text,ts:Date.now(),shift:out.shift});
