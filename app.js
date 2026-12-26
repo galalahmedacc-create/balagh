@@ -151,15 +151,15 @@ function renderHome(){
    </div>
    <div class="hero">
      <div class="kicker">قضية النهاردة — ${fmtDay(today)}</div>
-     <h1>${CASE&&CASE.seed===dailySeed?CASE.title:'الملف اللي مستنيك'}</h1>
+     <h1>${active?CASE.title:(CASE&&CASE.seed===dailySeed?CASE.title:'الملف اللي مستنيك')}</h1>
      <div class="meta">
-       <span>${CASE&&CASE.seed===dailySeed?CASE.place:'قضية جديدة'}</span>
-       <span>🕵️ مستوى ${E.ar(level())}</span>
-       <span>🗂 ${E.ar(P.solved)} قضية اتحلّت</span>
+       <span>${active?CASE.place:(CASE&&CASE.seed===dailySeed?CASE.place:'قضية جديدة')}</span>
+       <span>مستوى ${E.ar(level())}</span>
+       <span>${E.ar(P.solved)} قضية اتحلّت</span>
      </div>
      ${active?`<button class="btn btn-primary" data-a="resume">كمّل القضية المفتوحة</button>`
               :`<button class="btn btn-primary" data-a="daily">افتح الملف</button>`}
-     <div class="row">
+     <div class="row" style="flex-direction:column">
        <button class="btn btn-ghost" data-a="new">قضية جديدة دلوقتي</button>
        <button class="btn btn-ghost" data-a="tut">علّمني اللعبة من الأول</button>
      </div>
