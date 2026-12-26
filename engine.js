@@ -32,12 +32,29 @@ function regFor(role,i){const r=norm(role);
  return i%3===0?'kebir':i%2===0?'shababi':'baladi';}
 
 /* ---------- cast ---------- */
+const MALE_ROLES=['بواب','صبي','سواق','صنايعي','عامل','فني','مساعد','مندوب','شيخ'];
+const FEMALE_ROLES=['سكرتيرة','عاملة','مساعدة','بائعة','أمينة'];
+function roleGender(role){
+  const n=norm(role);
+  if(FEMALE_ROLES.some(x=>n.includes(norm(x))))return 'f';
+  if(MALE_ROLES.some(x=>n.includes(norm(x))))return 'm';
+  return 'any';
+}
 function buildCast(r,scene,count){
-  const names=r.some(D.names,count);
   const roles=r.some(scene.roles.slice(1),count);
+  const pool=D.names.slice();
+  const picked=[];
+  roles.forEach(role=>{
+    const g=roleGender(role);
+    const idx=pool.findIndex(n=>g==='any'||n.g===g);
+    const nm=idx>=0?pool.splice(idx,1)[0]:pool.splice(0,1)[0];
+    picked.push({role,nm});
+  });
+  const names=picked.map(x=>x.nm);
+  const roleList=picked.map(x=>x.role);
   return names.map((nm,i)=>({
-    id:'c'+i,name:nm.n,g:nm.g,role:roles[i]||'عامل',
-    reg:regFor(roles[i]||'عامل',i),
+    id:'c'+i,name:nm.n,g:nm.g,role:roleList[i]||'عامل',
+    reg:regFor(roleList[i]||'عامل',i),
     styleKey:(nm.g==='m'?(i%2?'m_mid':'m_young'):(i%2?'f_mid':'f_young')),
     portrait:{skin:r.int(0,5),hair:r.int(0,4),glasses:r.chance(.28),beard:nm.g==='m'&&r.chance(.5),
       hijab:nm.g==='f'&&r.chance(.5),age:r.int(0,2)}
@@ -343,17 +360,39 @@ function ask(C,charId,q,state){
     out.text=o.name+'؟ '+(charId===C.culprit?'مش عارف، اسأله هو.':'شفت معاه حاجات عادية، مش أكتر.');
   } else {
     const arr=s.k[mt.topic]||s.k.general;
+    const reg=s.reg||'baladi';
+    const dm=D.discourse||{};
+    const mk=(k)=>(dm[k]&&dm[k][reg])||'';
     let idx=Math.min(p-1,arr.length-1);
     if(mt.topic==='alibi'&&charId!==C.culprit)idx=Math.min(p-1,2);
+    const isShift=mt.topic==='alibi'&&idx===2&&charId===C.culprit;
     if(mt.topic==='self'&&s.secretLine&&p>=2){out.text=s.secretLine;out.secret=true;}
     else if(mt.topic==='object'&&C.flavor==='missing'&&charId===C.culprit&&p>=1){out.text=arr[1];out.unlock=C.facts.slip;}
     else out.text=arr[idx];
-    if(mt.topic==='alibi'&&idx===2&&charId===C.culprit)out.shift=true;
-    if(t==='soft'&&host<2){const pre=(REG[s.reg]||REG.baladi).pre[state.asked%3];out.text=pre+out.text;}
-    if(p===1&&s.flavor&&s.flavor.open){out.text=out.text+' '+s.flavor.open[state.asked%s.flavor.open.length];}
-    if(host>=3&&s.flavor&&s.flavor.evasive&&mt.topic==='self'){out.text=s.flavor.evasive[0];}
-    const ad=(D.address&&D.address[s.reg])||D.address.baladi;
-    if(t==='hard'&&host>=2)out.text=ad[state.asked%ad.length]+'، '+out.text;
+
+    /* cornered: self-repair before conceding, then an oath (documented repair pattern) */
+    if(isShift){
+      const rep=(D.cornered||['استنى…'])[state.asked%(D.cornered||[0]).length].replace('{there}',s.claimThere||'');
+      out.text=rep+' '+out.text+' '+(mk('oath')?mk('oath')+'.':'');
+      out.shift=true;
+    }
+    /* evasion has strategies, not just silence */
+    else if((mt.topic==='self'||mt.topic==='object'||mt.topic==='motive')&&(host>=2||p>=2)&&D.evasion&&D.evasion[reg]&&state.asked%2===0){
+      const ev=D.evasion[reg];
+      out.text=ev[state.asked%ev.length];
+      out.evasive=true;
+    }
+    /* يعني where the speaker is composing an answer (stating/elaborating the point) */
+    else if(mt.topic==='alibi'&&p===1&&mk('hedge')&&state.asked%2===1&&(reg==='baladi'||reg==='kebir'||reg==='shababi')){
+      out.text=mk('hedge')+' '+out.text;
+    }
+    /* كده as a vagueness marker when precision would cost them */
+    else if(mt.topic==='object'&&charId===C.culprit&&p===1&&mk('vague')){
+      out.text=out.text.replace(/\.$/,'')+'، '+mk('vague')+'.';
+    }
+    if(t==='soft'&&host<2&&!out.shift){const pre=(REG[s.reg]||REG.baladi).pre[state.asked%3];out.text=pre+out.text;}
+    if(p===1&&s.flavor&&s.flavor.open&&!out.shift&&!out.evasive){out.text=out.text+' '+s.flavor.open[state.asked%s.flavor.open.length];}
+    if(t==='hard'&&host>=2){const ad=(D.address&&D.address[reg])||['يا بيه'];out.text=ad[state.asked%ad.length]+'، '+out.text;}
   }
   if(!out.text)out.text=CONFUSED[state.asked%CONFUSED.length];
   state.log.push({charId,topic:mt.topic,text:out.text,ts:Date.now(),shift:out.shift});
