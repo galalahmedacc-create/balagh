@@ -376,7 +376,7 @@ function tabTalk(){
    <div class="chat" id="chat">
      ${log.length?log.map(x=>x.me
         ?`<div class="bub me">${x.text}</div>`
-        :`<div class="bub them"><span class="who-s">${s.name}</span>${x.text}
+        :`<div class="bub them"><span class="who-s">${(CASE.cast.find(y=>y.id===x.charId)||s).name}</span>${x.text}
            ${x.shift?`<div class="shift">الرواية اتغيرت</div>`:''}
            <div class="act"><button data-sayt="${x.i}">اسمع تاني</button></div></div>`).join('')
        :`<div class="ghost-note">${s.name} مستني. اسأله بأي طريقة تحب — بالكلام العادي، أو اضغط عليه.</div>`}
