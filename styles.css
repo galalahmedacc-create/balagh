@@ -184,3 +184,8 @@ p{margin:0;line-height:1.85}
 .spotbox{border:1px solid rgba(201,162,39,.3);background:rgba(201,162,39,.07);border-radius:14px;padding:14px;margin-top:6px}
 .spotbox h4{margin:0 0 6px;font-size:12px;color:var(--gold);font-family:var(--mono);letter-spacing:1px}
 .spotbox p{font-family:var(--serif);font-size:15px;line-height:1.9}
+
+/* ---------- coach ---------- */
+.coach{border:1px solid rgba(201,162,39,.3);background:rgba(201,162,39,.07);border-radius:14px;padding:13px 14px;margin:14px 0 2px;display:flex;flex-direction:column;gap:11px}
+.coach .ct{font-family:var(--serif);font-size:15.5px;line-height:1.85;color:#ece2d0}
+.coach .btn{align-self:flex-start;padding:11px 18px;border-radius:11px;font-size:13.5px}
