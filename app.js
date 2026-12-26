@@ -286,12 +286,14 @@ function startTick(){
     if(changed){save();if(TAB==='evidence')renderTab();}
   },1000);
 }
+let ACCUSE=null;
 function renderTab(){
   const body=$('#tabbody'); if(!body)return;
   if(TAB==='evidence')body.innerHTML=tabEvidence();
   if(TAB==='people')body.innerHTML=tabPeople();
   if(TAB==='talk')body.innerHTML=tabTalk();
   if(TAB==='board')body.innerHTML=tabBoard();
+  if(TAB==='accuse')body.innerHTML=tabAccuse();
 }
 function evVisible(e){return !e.via||ST.unlocked.includes(e.id);}
 function tabEvidence(){
@@ -364,6 +366,20 @@ function tabTalk(){
      </div>
    </div>`;
 }
+function tabAccuse(){
+  const pick=ACCUSE&&ACCUSE.pick;
+  return `<div class="ev" style="border-color:rgba(201,162,39,.35);background:rgba(201,162,39,.06)">
+      <div class="ev-top"><span class="ev-kind" style="color:var(--gold)">القرار النهائي</span><span class="ev-title">مين الفاعل؟</span></div>
+      <p>لو غلطت هقولك إيه اللي ضيّعك، وهتشوف الحقيقة كلها. والقضية هترجعلك بعد أسبوع.</p>
+    </div>
+    ${CASE.cast.map(s=>`<button class="who ${pick===s.id?'sel':''}" data-acc="${s.id}" style="width:100%;text-align:right;${pick===s.id?'border-color:rgba(201,162,39,.6);background:rgba(201,162,39,.1)':''}">
+        <div class="por">${portrait(s.portrait,'x'+s.id)}</div>
+        <div class="info"><div class="nm">${s.name}</div><div class="rl">${s.role}</div></div>
+        <span class="badge ${pick===s.id?'ok':''}">${pick===s.id?'مختار':'اختار'}</span>
+      </button>`).join('')}
+    <div class="row" style="margin-top:14px"><button class="btn btn-primary" data-a="confirm" style="${pick?'':'opacity:.5'}">اتهمه</button></div>
+    <div class="row"><button class="btn btn-ghost" data-a="cancelacc">رجوع للأدلة</button></div>`;
+}
 function tabBoard(){
   const pins=ST.pinned.map(id=>CASE.evidence.find(e=>e.id===id)).filter(Boolean);
   return `
@@ -435,6 +451,8 @@ function wireCase(){
     if(sy){const ev=CASE.evidence.find(x=>x.id===sy.dataset.say);if(ev)speak(ev.title+'. '+ev.text,{pitch:.95,rate:.98});return;}
     const st=e.target.closest('[data-sayt]');
     if(st){const x=ST.state.log[+st.dataset.sayt];if(x)speak(x.text,voiceOf(x.charId));return;}
+    const ac=e.target.closest('[data-acc]');
+    if(ac){ACCUSE={pick:ac.dataset.acc};haptic(10);SFX.tap();renderTab();return;}
     const fl=e.target.closest('[data-flash]');
     if(fl){haptic(10);SFX.open();openFlash(fl.dataset.flash);return;}
     const tk=e.target.closest('[data-talk]');
@@ -446,9 +464,11 @@ function wireCase(){
     if(a==='home'){save();go('home');}
     if(a==='listen-brief'){speak(CASE.brief,{pitch:.92,rate:.97});}
     if(a==='send'){const inp=$('#q');if(inp&&inp.value.trim())sendQ(inp.value.trim());}
-    if(a==='accuse'){accuseSheet();}
+    if(a==='accuse'){ACCUSE={pick:null};TAB='accuse';renderCase();}
     if(a==='hint'){hint();}
     if(a==='partner'){partnerPanel();}
+    if(a==='confirm'){if(ACCUSE&&ACCUSE.pick){const id=ACCUSE.pick;ACCUSE=null;commit(id);}else toast('اختار حد الأول');}
+    if(a==='cancelacc'){ACCUSE=null;TAB='evidence';renderCase();}
   };
   app.onclick=handler; bottom.onclick=handler;
   app.oninput=e=>{
