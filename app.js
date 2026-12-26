@@ -293,6 +293,7 @@ function tabPeople(){
         <div class="rl">${s.role} · ${s.register}${asked?` · ${E.ar(asked)} سؤال`:''}</div>
         ${moodBar(h)}
       </div>
+      <button class="icon-btn" data-flash="${s.id}">🎬</button>
       <button class="icon-btn" data-talk="${s.id}">اسأله</button>
     </div>`;
   }).join('')+`<div class="ghost-note">كل واحد فيهم عنده حاجة بيخبيها. مش كل حاجة مخبية هي الجريمة.</div>`;
@@ -305,6 +306,7 @@ function tabTalk(){
    <div class="chips">
      ${CASE.cast.map(c=>`<button class="chip ${c.id===id?'on':''}" data-talk="${c.id}">${c.name.split(' ')[0]}</button>`).join('')}
    </div>
+   <div style="display:flex;justify-content:flex-end;margin-bottom:8px"><button class="icon-btn" data-flash="${id}">🎬 شوف المشهد بعينه</button></div>
    <div class="chat" id="chat">
      ${log.length?log.map(x=>x.me
         ?`<div class="bub me">${x.text}</div>`
@@ -354,6 +356,8 @@ function wireCase(){
     if(sy){const ev=CASE.evidence.find(x=>x.id===sy.dataset.say);if(ev)speak(ev.title+'. '+ev.text,{pitch:.95,rate:.98});return;}
     const st=e.target.closest('[data-sayt]');
     if(st){const x=ST.state.log[+st.dataset.sayt];if(x)speak(x.text,voiceOf(x.charId));return;}
+    const fl=e.target.closest('[data-flash]');
+    if(fl){haptic(10);SFX.open();openFlash(fl.dataset.flash);return;}
     const tk=e.target.closest('[data-talk]');
     if(tk){haptic(8);SFX.tap();ST.talk=tk.dataset.talk;TAB='talk';renderCase();setTimeout(()=>{const q=$('#q');if(q)q.focus();},80);return;}
     const q=e.target.closest('[data-q]');
@@ -469,6 +473,95 @@ function reveal(ok,pickedId){
     if(x==='home')go('home');
     if(x==='again')speak(CASE.chain.map(s=>s.text).join('. '),{pitch:.95,rate:.95});
   };
+}
+
+
+/* ---------- flashback ---------- */
+let FB=null, FBR=null;
+function openFlash(sid){
+  const f=E.buildFlash(CASE,sid); FB={f,p:0,seen:{},spoken:{},sid,playing:false};
+  overlay.innerHTML=`<div class="veil fb"><div class="stage">
+    <div class="lab">إعادة تمثيل — كلام ${f.name}</div>
+    <div class="scene" id="scene">
+      ${sceneSVG()}
+      ${f.spots.map((sp,i)=>`<button class="spot" data-spot="${i}" style="left:${sp.x}%;top:${sp.y}%">${i+1}</button>`).join('')}
+    </div>
+    <div class="fbcap" id="cap">${f.beats[0].text}</div>
+    <input class="fbscrub" id="scrub" type="range" min="0" max="1" step="0.005" value="0">
+    <div class="fbctl">
+      <button data-f="play">▶ شغّل</button>
+      <button data-f="back">خطوة ورا</button>
+      <button data-f="fwd">خطوة قدام</button>
+      <button data-f="close">اقفل</button>
+    </div>
+    <div id="spotbox"></div>
+  </div></div>`;
+  drawFlash(0);
+  overlay.onclick=e=>{
+    const sp=e.target.closest('[data-spot]');
+    if(sp){const i=+sp.dataset.spot;showSpot(i);return;}
+    const b=e.target.closest('[data-f]'); if(!b)return;
+    const a=b.dataset.f;
+    if(a==='close'){stopFB();overlay.innerHTML='';return;}
+    if(a==='play'){FB.playing?stopFB():playFB();return;}
+    if(a==='back'){stopFB();drawFlash(Math.max(0,FB.p-0.25));}
+    if(a==='fwd'){stopFB();drawFlash(Math.min(1,FB.p+0.25));}
+  };
+  overlay.oninput=e=>{if(e.target.id==='scrub'){stopFB();drawFlash(+e.target.value);}};
+}
+function sceneSVG(){
+  return `<svg viewBox="0 0 100 75" preserveAspectRatio="none">
+    <defs><linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a222b"/><stop offset="1" stop-color="#0f1419"/></linearGradient>
+      <radialGradient id="glow"><stop offset="0" stop-color="#c9a227" stop-opacity=".45"/><stop offset="1" stop-color="#c9a227" stop-opacity="0"/></radialGradient></defs>
+    <rect width="100" height="75" fill="url(#wall)"/>
+    <rect y="58" width="100" height="17" fill="#0a0d11"/>
+    <rect x="14" y="18" width="18" height="22" fill="#243040" stroke="#3a4a5c" stroke-width=".6"/>
+    <rect id="win" x="14" y="18" width="18" height="22" fill="url(#glow)"/>
+    <g id="door"><rect x="80" y="20" width="16" height="38" fill="#171d24" stroke="#2d3843" stroke-width=".6"/>
+      <circle cx="83" cy="39" r=".9" fill="#c9a227"/></g>
+    <rect x="30" y="46" width="34" height="12" rx="1" fill="#1b232c" stroke="#2d3843" stroke-width=".6"/>
+    <rect x="34" y="50" width="10" height="4" fill="#0d1116"/>
+    <g id="clockg"><circle cx="50" cy="12" r="4.6" fill="#101519" stroke="#c9a227" stroke-width=".7"/>
+      <line id="hand" x1="50" y1="12" x2="50" y2="8.6" stroke="#e8dfcd" stroke-width=".7"/></g>
+    <g id="fig2" opacity=".55"><circle cx="66" cy="42" r="2.6" fill="#2c3642"/><rect x="62.4" y="45" width="7" height="14" rx="2.4" fill="#2c3642"/></g>
+    <g id="fig1"><circle cx="88" cy="40" r="2.8" fill="#3a2a22"/><rect x="84" y="43" width="8" height="15" rx="2.6" fill="#3a2a22"/></g>
+    <rect y="58" width="100" height=".6" fill="#26313c"/>
+  </svg>`;
+}
+function drawFlash(p){
+  FB.p=p;
+  const sc=$('#scrub'); if(sc&&+sc.value!==p)sc.value=p;
+  const fig=$('#fig1'), hand=$('#hand'), door=$('#door'), win=$('#win'), cap=$('#cap');
+  if(fig){const x=88-46*Math.min(1,p*1.15);fig.setAttribute('transform','translate('+(x-88)+',0)');}
+  if(hand){hand.setAttribute('transform','rotate('+(-60+p*220)+' 50 12)');}
+  if(door){const o=p>0.12&&p<0.5?6:0;door.setAttribute('transform','skewY('+o+')');}
+  if(win){win.setAttribute('opacity',0.6+0.4*Math.abs(Math.sin(p*7)));}
+  const bi=FB.f.beats.reduce((acc,b,i)=>p>=b.p-0.001?i:acc,0);
+  if(cap){cap.textContent=FB.f.beats[bi].text;}
+  if(!FB.spoken[bi]){FB.spoken[bi]=1;speak(FB.f.beats[bi].text,FB.f.voice);}
+}
+function playFB(){
+  FB.playing=true; const t0=performance.now(), from=FB.p>=1?0:FB.p;
+  const step=(t)=>{
+    if(!FB.playing)return;
+    const p=Math.min(1,from+(t-t0)/7000);
+    drawFlash(p);
+    if(p<1)FBR=requestAnimationFrame(step); else FB.playing=false;
+  };
+  FBR=requestAnimationFrame(step);
+}
+function stopFB(){FB&&(FB.playing=false);if(FBR){cancelAnimationFrame(FBR);FBR=null;}}
+function showSpot(i){
+  const sp=FB.f.spots[i]; FB.seen[i]=1;
+  const btn=overlay.querySelector('[data-spot="'+i+'"]'); if(btn)btn.classList.add('seen');
+  const box=$('#spotbox');
+  box.innerHTML=`<div class="spotbox"><h4>${sp.label}</h4><p>${sp.detail}</p>
+    ${sp.ev?`<div class="row"><button class="btn btn-ghost btn-sm" data-pin2="${sp.ev}">📌 ثبّت في الدفتر</button></div>`:''}</div>`;
+  SFX.pin(); haptic(12);
+  speak(sp.label+'. '+sp.detail,FB.f.voice);
+  box.onclick=e=>{const b=e.target.closest('[data-pin2]');if(!b)return;
+    if(ST.pinned.indexOf(b.dataset.pin2)<0){ST.pinned.push(b.dataset.pin2);save();toast('اتثبت في الدفتر');}
+    b.textContent='✓ متثبت';};
 }
 
 /* ---------- boot ---------- */
