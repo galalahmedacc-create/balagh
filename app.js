@@ -499,11 +499,13 @@ function accuseSheet(){
     <div class="row"><button class="btn btn-ghost" data-c="1">لسه مش متأكد</button></div>
   </div></div>`;
   const go=$('[data-go]',overlay);
+  go.removeAttribute('disabled'); go.style.opacity='.45';
+  go.addEventListener('click',ev=>{ev.stopPropagation();if(pick){overlay.innerHTML='';haptic(24);commit(pick);}else{toast('اختار حد الأول');}});
   overlay.onclick=e=>{
     const p=e.target.closest('[data-p]');
     if(p){pick=p.dataset.p;[...overlay.querySelectorAll('[data-p]')].forEach(x=>x.classList.toggle('sel',x===p));
-      go.disabled=false;go.style.opacity='1';haptic(8);SFX.tap();return;}
-    if(e.target.closest('[data-go]')&&pick){overlay.innerHTML='';haptic(24);commit(pick);return;}
+      go.style.opacity='1';haptic(8);SFX.tap();return;}
+
     if(e.target.closest('[data-c]')||e.target===overlay)overlay.innerHTML='';
   };
 }
