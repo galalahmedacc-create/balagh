@@ -146,7 +146,6 @@ function renderHome(){
      <div class="streak">🔥 <b>${E.ar(P.streak)}</b> يوم متتابع</div>
    </div>
    <div class="hero">
-     <div class="tape"></div>
      <div class="kicker">قضية النهاردة — ${fmtDay(today)}</div>
      <h1>${CASE&&CASE.seed===dailySeed?CASE.title:'الملف اللي مستنيك'}</h1>
      <div class="meta">
@@ -262,7 +261,7 @@ function renderCase(){
   app.innerHTML=`
    <div class="case-head">
      <div class="line1">
-       <span class="case-no">ملف #${E.ar(String(CASE.seed).slice(-4))} · ${CASE.daily?'قضية النهاردة':'قضية مفتوحة'}</span>
+       <span class="case-no">ملف #${E.ar(String(CASE.seed).slice(-4))} · ${CASE.daily?'قضية النهاردة':CASE.tutorial?'قضية تعليمية':'قضية مفتوحة'}</span>
        <button class="icon-btn" data-a="home">← الملفات</button>
      </div>
      <h2>${CASE.title}</h2>
@@ -280,7 +279,7 @@ function renderCase(){
         const n=id==='talk'?ST.state.log.filter(x=>!x.me).length:0;
         return `<button class="tab ${TAB===id?'on':''}" data-tab="${id}">${lb}${n?`<span class="dot"></span>`:''}</button>`;}).join('')}
    </div>
-   <div id="tabbody"></div>
+   <div class="body-pad" id="tabbody"></div>
   `;
   renderTab();
   setTimeout(()=>{const ch=$('#chat');if(ch)ch.scrollIntoView({block:'end'});},60);
@@ -352,8 +351,8 @@ function tabPeople(){
         <div class="rl">${s.role} · ${s.register}${asked?` · ${E.ar(asked)} سؤال`:''}</div>
         ${moodBar(h)}
       </div>
-      <button class="icon-btn" data-flash="${s.id}">🎬</button>
-      <button class="icon-btn" data-talk="${s.id}">اسأله</button>
+      <button class="icon-btn" data-flash="${s.id}">مشهد</button>
+      <button class="icon-btn" data-talk="${s.id}">اسأله ←</button>
     </div>`;
   }).join('')+`<div class="ghost-note">كل واحد فيهم عنده حاجة بيخبيها. مش كل حاجة مخبية هي الجريمة.</div>`;
 }
@@ -365,7 +364,7 @@ function tabTalk(){
    <div class="chips">
      ${CASE.cast.map(c=>`<button class="chip ${c.id===id?'on':''}" data-talk="${c.id}">${c.name.split(' ')[0]}</button>`).join('')}
    </div>
-   <div style="display:flex;justify-content:flex-end;margin-bottom:8px"><button class="icon-btn" data-flash="${id}">🎬 شوف المشهد بعينه</button></div>
+   <div style="display:flex;justify-content:flex-end;margin-bottom:8px"><button class="icon-btn" data-flash="${id}">مشهد بعينه</button></div>
    <div class="chat" id="chat">
      ${log.length?log.map(x=>x.me
         ?`<div class="bub me">${x.text}</div>`
