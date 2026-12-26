@@ -1,0 +1,479 @@
+/* Balagh — app shell */
+(function(){
+const E=window.ENGINE, D=window.DATA;
+const $=(s,r)=>(r||document).querySelector(s);
+const app=$('#app'), bottom=$('#bottom'), overlay=$('#overlay'), toastEl=$('#toast');
+const KEY='balagh.v1';
+let P=load(), CASE=null, ST=null, TAB='evidence', SHEET=null, TICK=null;
+
+/* ---------- storage ---------- */
+function load(){
+  try{const raw=localStorage.getItem(KEY);if(raw){const o=JSON.parse(raw);return Object.assign(def(),o,{settings:Object.assign(def().settings,o.settings||{})});}}catch(e){}
+  return def();
+}
+function def(){return {v:1,solved:0,streak:0,lastDay:'',todaySeed:0,active:null,history:[],notes:{},settings:{sound:true,voice:true,voiceNote:''}};}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(P));}catch(e){}}
+const todayKey=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();};
+const dayNum=()=>Math.floor(Date.now()/86400000);
+
+/* ---------- sound ---------- */
+let AC=null, room=null;
+function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();return AC;}
+function beep(freq,dur,type,vol,delay){
+  if(!P.settings.sound)return; const c=ac(); if(!c)return;
+  const t0=c.currentTime+(delay||0), o=c.createOscillator(), g=c.createGain();
+  o.type=type||'sine'; o.frequency.setValueAtTime(freq,t0);
+  g.gain.setValueAtTime(0,t0); g.gain.linearRampToValueAtTime(vol||.08,t0+.012);
+  g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
+  o.connect(g).connect(c.destination); o.start(t0); o.stop(t0+dur+.02);
+}
+function noiseBurst(dur,vol,freq){
+  if(!P.settings.sound)return; const c=ac(); if(!c)return;
+  const n=c.createBufferSource(), b=c.createBuffer(1,Math.floor(c.sampleRate*dur),c.sampleRate), d=b.getChannelData(0);
+  for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length);
+  n.buffer=b; const f=c.createBiquadFilter(); f.type='bandpass'; f.frequency.value=freq||900; f.Q.value=.8;
+  const g=c.createGain(); g.gain.value=vol||.06; n.connect(f).connect(g).connect(c.destination); n.start();
+}
+const SFX={
+  tap(){beep(1180,.05,'triangle',.05);},
+  pin(){noiseBurst(.05,.05,1400);beep(180,.12,'sine',.09);},
+  open(){beep(320,.18,'sine',.06);beep(480,.2,'sine',.04,.04);},
+  good(){beep(392,.22,'sine',.09);beep(523,.26,'sine',.08,.12);beep(659,.34,'sine',.07,.24);},
+  bad(){beep(150,.3,'sine',.12);beep(110,.4,'sine',.1,.08);},
+  sting(){beep(70,1.2,'sine',.1);noiseBurst(.6,.05,220);beep(300,.5,'sine',.04,.15);}
+};
+function roomTone(on){
+  const c=ac(); if(!c)return;
+  if(on&&!room&&P.settings.sound){
+    const len=c.sampleRate*3, b=c.createBuffer(1,len,c.sampleRate), d=b.getChannelData(0); let last=0;
+    for(let i=0;i<len;i++){const w=Math.random()*2-1;last=(last+.02*w)/1.02;d[i]=last*3.2;}
+    room=c.createBufferSource(); room.buffer=b; room.loop=true;
+    const f=c.createBiquadFilter(); f.type='lowpass'; f.frequency.value=320;
+    const g=c.createGain(); g.gain.value=.05; room.connect(f).connect(g).connect(c.destination); room.start();
+  } else if(!on&&room){try{room.stop();}catch(e){} room=null;}
+}
+function haptic(ms){try{if(navigator.vibrate)navigator.vibrate(ms||12);}catch(e){}}
+function toast(msg){toastEl.textContent=msg;toastEl.classList.add('on');clearTimeout(toast._t);toast._t=setTimeout(()=>toastEl.classList.remove('on'),2200);}
+
+/* ---------- voice ---------- */
+let VOICES=[], VOICE=null;
+function loadVoices(){
+  VOICES=(window.speechSynthesis&&speechSynthesis.getVoices())||[];
+  VOICE=VOICES.find(v=>/ar[-_]EG/i.test(v.lang+' '+v.name))||VOICES.find(v=>/^ar/i.test(v.lang))||null;
+  if(VOICES.length&&!P.settings.voiceNote){
+    P.settings.voiceNote=VOICE?(/ar[-_]EG/i.test(VOICE.lang)?'صوت مصري متاح':'صوت عربي متاح، مش مصري'):'مفيش صوت عربي على الجهاز';
+    save();
+  }
+}
+if(window.speechSynthesis){speechSynthesis.onvoiceschanged=loadVoices;loadVoices();}
+function speak(text,voice){
+  if(!P.settings.voice||!window.speechSynthesis)return;
+  try{
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(text.replace(/[«»]/g,''));
+    if(VOICE)u.voice=VOICE;
+    u.lang=VOICE?VOICE.lang:'ar-EG';
+    u.pitch=(voice&&voice.pitch)||1; u.rate=(voice&&voice.rate)||1;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+
+/* ---------- portraits ---------- */
+function portrait(p,size){
+  const skins=['#8d6a52','#a07a5d','#7a5a44','#b18a6a','#6d4f3c','#96705a'];
+  const hairs=['#1b1512','#2a1e18','#3a2a20','#141210','#241a14'];
+  const sk=skins[p.skin%6], hr=hairs[p.hair%5], bg='#1a2027';
+  const y=p.age===0?4:p.age===1?8:12;
+  return '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">'+
+   '<defs><linearGradient id="g'+size+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#232b34"/><stop offset="1" stop-color="#141a20"/></linearGradient></defs>'+
+   '<rect width="100" height="100" fill="url(#g'+size+')"/>'+
+   '<circle cx="50" cy="118" r="52" fill="#0f1318"/>'+
+   '<path d="M50 '+(38+y)+'c-13 0-21 10-21 24 0 14 9 24 21 24s21-10 21-24c0-14-8-24-21-24z" fill="'+sk+'"/>'+
+   (p.hijab
+     ? '<path d="M50 '+(30+y)+'c-19 0-29 14-29 30 0 12 3 20 5 24h48c2-4 5-12 5-24 0-16-10-30-29-30z" fill="#20262e"/><path d="M50 '+(40+y)+'c-9 0-15 7-15 16s6 16 15 16 15-7 15-16-6-16-15-16z" fill="'+sk+'"/>'
+     : '<path d="M50 '+(28+y)+'c-16 0-24 10-24 20 0 4 1 7 2 9 2-9 9-14 22-14s20 5 22 14c1-2 2-5 2-9 0-10-8-20-24-20z" fill="'+hr+'"/>')+
+   (p.beard&&!p.hijab?'<path d="M32 '+(62+y)+'c4 10 10 15 18 15s14-5 18-15c-5 4-11 6-18 6s-13-2-18-6z" fill="'+hr+'" opacity=".85"/>':'')+
+   (p.glasses?'<g stroke="#d9d2c4" stroke-width="1.4" fill="none" opacity=".8"><circle cx="42" cy="'+(55+y)+'" r="6"/><circle cx="58" cy="'+(55+y)+'" r="6"/><path d="M48 '+(55+y)+'h4"/></g>':'')+
+   '<circle cx="42" cy="'+(54+y)+'" r="1.5" fill="#0c0e11"/><circle cx="58" cy="'+(54+y)+'" r="1.5" fill="#0c0e11"/>'+
+   '<path d="M34 '+(74+y)+'h32l6 26H28z" fill="#151a20"/>'+
+   '</svg>';
+}
+
+/* ---------- router ---------- */
+function go(screen){
+  if(screen==='home'){renderHome();}
+  else if(screen==='case'){renderCase();}
+}
+
+/* ---------- home ---------- */
+const level=()=>Math.min(6,1+Math.floor(P.solved/2));
+function fmtDay(d){const m=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];return E.ar(d.getDate())+' '+m[d.getMonth()];}
+function renderHome(){
+  stopTick();
+  const today=new Date();
+  if(!P.todaySeed)P.todaySeed=todayKey();
+  const dailySeed=P.todaySeed;
+  const active=P.active&&!P.active.solved?P.active:null;
+  const h=(P.history||[]).slice(-8).reverse();
+  app.innerHTML=`
+   <div class="top">
+     <div class="brand"><b>بلاغ</b><i>CASE FILES</i></div>
+     <div class="streak">🔥 <b>${E.ar(P.streak)}</b> يوم متتابع</div>
+   </div>
+   <div class="hero">
+     <div class="tape"></div>
+     <div class="kicker">قضية النهاردة — ${fmtDay(today)}</div>
+     <h1>${CASE&&CASE.seed===dailySeed?CASE.title:'الملف اللي مستنيك'}</h1>
+     <div class="meta">
+       <span>📍 ${CASE&&CASE.seed===dailySeed?CASE.place:'قضية جديدة'}</span>
+       <span>🕵️ مستوى ${E.ar(level())}</span>
+       <span>🗂 ${E.ar(P.solved)} قضية اتحلّت</span>
+     </div>
+     ${active?`<button class="btn btn-primary" data-a="resume">كمّل القضية المفتوحة</button>`
+              :`<button class="btn btn-primary" data-a="daily">افتح الملف</button>`}
+     <div class="row">
+       <button class="btn btn-ghost" data-a="new">قضية جديدة دلوقتي</button>
+     </div>
+     <div class="small" style="margin-top:12px">قضية النهاردة بتتغير كل يوم. اللي بتفتحه بنفسك بيتحسب في ملفك برضه.</div>
+   </div>
+   <div class="section-t">ملفك</div>
+   <div class="list">
+     ${h.length?h.map((c,i)=>`<div class="item"><span class="n">#${E.ar(c.no||i+1)}</span>
+        <span class="t">${c.title}<div class="s">${c.place} · ${c.day}</div></span>
+        <span class="badge ${c.solved?'ok':'lock'}">${c.solved?'اتحلّت':'مفتوحة'}</span></div>`).join('')
+      :`<div class="ghost-note">لسه مفيش ملفات. أول قضية بتبدأ من فوق.</div>`}
+   </div>
+   <div class="section-t">إعدادات سريعة</div>
+   <div class="list">
+     <div class="item"><span class="t">صوت المكان والمؤثرات</span><button class="icon-btn ${P.settings.sound?'on':''}" data-a="snd">${P.settings.sound?'شغال':'مقفول'}</button></div>
+     <div class="item"><span class="t">الشهود بيتكلموا بصوت</span><button class="icon-btn ${P.settings.voice?'on':''}" data-a="vox">${P.settings.voice?'شغال':'مقفول'}</button></div>
+   </div>
+   <div class="small" style="margin:12px 2px 0">${P.settings.voiceNote||'الصوت بيتظبط حسب اللي على جهازك.'}</div>
+  `;
+  bottom.classList.add('hidden'); bottom.innerHTML='';
+  wireHome();
+}
+function wireHome(){
+  app.onclick=e=>{
+    const b=e.target.closest('[data-a]'); if(!b)return;
+    const a=b.dataset.a; haptic(10);
+    if(a==='daily'){ac();SFX.open();startCase(P.todaySeed||todayKey(),{daily:true});}
+    if(a==='new'){ac();SFX.tap();askNew();}
+    if(a==='resume'){resumeCase();}
+    if(a==='snd'){P.settings.sound=!P.settings.sound;save();if(P.settings.sound){ac();roomTone(true);}else roomTone(false);renderHome();}
+    if(a==='vox'){P.settings.voice=!P.settings.voice;save();renderHome();}
+  };
+}
+function askNew(){
+  if(P.active&&!P.active.solved){
+    overlay.innerHTML=`<div class="sheet"><div class="box">
+      <h3>في قضية مفتوحة</h3>
+      <p class="small">لو فتحت قضية جديدة، القضية اللي فاتحة دي بتتقفل ومش هترجع. عايز تكمّلها الأول؟</p>
+      <div class="row"><button class="btn btn-primary" data-s="resume">كمّلها</button></div>
+      <div class="row"><button class="btn btn-ghost" data-s="new">افتح جديدة واقفل دي</button></div>
+      <div class="row"><button class="btn btn-ghost" data-s="cancel">خلاص، مش دلوقتي</button></div>
+    </div></div>`;
+    overlay.onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;
+      if(b.dataset.s==='resume'){overlay.innerHTML='';resumeCase();}
+      if(b.dataset.s==='new'){overlay.innerHTML='';P.active=null;save();startCase(Math.floor(Math.random()*1e9),{});}
+      if(b.dataset.s==='cancel'){overlay.innerHTML='';}
+    };
+    return;
+  }
+  startCase(Math.floor(Math.random()*1e9),{});
+}
+function startCase(seed,opts){
+  const lvl=opts.level||level();
+  CASE=E.buildCase(seed,lvl);
+  ST={seed,level:lvl,startedAt:Date.now(),pinned:[],notes:'',state:E.newState(),solved:false,answer:null,unlocked:[],daily:!!opts.daily,gone:[]};
+  P.active=ST; save();
+  TAB='evidence'; go('case'); SFX.sting();
+}
+function resumeCase(){
+  const a=P.active; if(!a)return;
+  CASE=E.buildCase(a.seed,a.level);
+  ST=a; if(!ST.state)ST.state=E.newState(); if(!ST.unlocked)ST.unlocked=[]; if(!ST.gone)ST.gone=[];
+  TAB='evidence'; go('case');
+}
+function stopTick(){if(TICK){clearInterval(TICK);TICK=null;}}
+
+/* ---------- case screen ---------- */
+function renderCase(){
+  const now=Date.now(), left=Math.max(0,Math.round(CASE.clockSec-(now-ST.startedAt)/1000));
+  const mm=String(Math.floor(left/60)).padStart(2,'0'), ss=String(left%60).padStart(2,'0');
+  const cls=left===0?'dead':left<180?'warn':'';
+  const t=fmtClock(left);
+  app.innerHTML=`
+   <div class="case-head">
+     <div class="line1">
+       <span class="case-no">ملف #${E.ar(String(CASE.seed).slice(-4))} · ${CASE.daily?'قضية النهاردة':'قضية مفتوحة'}</span>
+       <button class="icon-btn" data-a="home">← الملفات</button>
+     </div>
+     <h2>${CASE.title}</h2>
+     <div class="case-sub"><span>📍 ${CASE.place} — ${CASE.area}</span><span>🕐 ${CASE.timeLabel}</span><span>👤 ${E.ar(CASE.cast.length)} مشتبه</span></div>
+     <div class="brief">${CASE.brief}</div>
+     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px">
+       <div class="clock ${cls}" id="clock">⏳ ${t}</div>
+       <button class="icon-btn" data-a="listen-brief">🔊 اسمع القضية</button>
+     </div>
+   </div>
+   <div class="tabs">
+     ${[['evidence','الأدلة'],['people','المشتبهين'],['talk','الاستجواب'],['board','الدفتر']].map(([id,lb])=>{
+        const n=id==='talk'?ST.state.log.filter(x=>!x.me).length:0;
+        return `<button class="tab ${TAB===id?'on':''}" data-tab="${id}">${lb}${n?`<span class="dot"></span>`:''}</button>`;}).join('')}
+   </div>
+   <div id="tabbody"></div>
+  `;
+  renderTab();
+  bottom.classList.remove('hidden');
+  bottom.innerHTML=`<div class="inner">
+     <button class="btn commit" data-a="accuse">اتهم حد</button>
+     <button class="icon-btn" data-a="hint">مساعدة</button>
+   </div>`;
+  wireCase();
+  startTick();
+}
+function fmtClock(s){return E.ar(String(Math.floor(s/60)).padStart(2,'0'))+':'+E.ar(String(s%60).padStart(2,'0'));}
+function startTick(){
+  stopTick();
+  TICK=setInterval(()=>{
+    const left=Math.max(0,Math.round(CASE.clockSec-(Date.now()-ST.startedAt)/1000));
+    const el=$('#clock');
+    if(el){el.textContent='⏳ '+fmtClock(left);el.className='clock '+(left===0?'dead':left<180?'warn':'');}
+    let changed=false;
+    CASE.evidence.forEach(e=>{
+      if(e.critical||!e.decaySec)return;
+      const r=e.decaySec-(Date.now()-ST.startedAt)/1000;
+      if(r<=0&&!ST.gone.includes(e.id)){ST.gone.push(e.id);changed=true;}
+    });
+    if(changed){save();if(TAB==='evidence')renderTab();}
+  },1000);
+}
+function renderTab(){
+  const body=$('#tabbody'); if(!body)return;
+  if(TAB==='evidence')body.innerHTML=tabEvidence();
+  if(TAB==='people')body.innerHTML=tabPeople();
+  if(TAB==='talk')body.innerHTML=tabTalk();
+  if(TAB==='board')body.innerHTML=tabBoard();
+}
+function evVisible(e){return !e.via||ST.unlocked.includes(e.id);}
+function tabEvidence(){
+  const items=CASE.evidence.filter(evVisible);
+  const locked=CASE.evidence.filter(e=>!evVisible(e)).length;
+  return items.map(e=>{
+    const gone=ST.gone.includes(e.id), pin=ST.pinned.includes(e.id);
+    const left=e.critical||!e.decaySec?null:Math.max(0,Math.round(e.decaySec-(Date.now()-ST.startedAt)/1000));
+    if(gone)return `<div class="ev locked"><div class="ev-top"><span class="ev-kind">فات الوقت</span><span class="ev-title">${e.title}</span></div>
+      <p style="color:var(--mute)">الشاهد مشي والكلام ده مابقاش ينفع.</p></div>`;
+    return `<div class="ev ${pin?'pinned':''}">
+      <div class="ev-top"><span class="ev-kind">${e.kind==='record'?'سجل':e.kind==='trace'?'أثر':e.kind==='absence'?'نقص':'شهادة'}</span><span class="ev-title">${e.title}</span></div>
+      <p>${e.text}</p>
+      <div class="ev-foot">
+        <button class="icon-btn ${pin?'on':''}" data-pin="${e.id}">${pin?'📌 مثبت':'📌 ثبّت'}</button>
+        <div style="display:flex;gap:8px;align-items:center">
+          ${left!==null?`<span class="ev-timer ${left<60?'warn':''}">⏳ ${fmtClock(left)}</span>`:''}
+          <button class="icon-btn" data-say="${e.id}">🔊</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('')+(locked?`<div class="ghost-note">فيه ${E.ar(locked)} حاجة لسه ماوصلناش. الكلام في الاستجواب بيفتح حاجات مش مكتوبة في الورق.</div>`:'');
+}
+function moodBar(h){let s='';for(let i=0;i<5;i++)s+=`<i class="${i<Math.min(5,Math.round(h/1.2))?'on':''}"></i>`;return `<div class="mood">${s}</div>`;}
+function tabPeople(){
+  return CASE.cast.map(s=>{
+    const h=ST.state.hostility[s.id]||0;
+    const asked=ST.state.log.filter(x=>x.charId===s.id&&!x.me).length;
+    return `<div class="who ${h>=3?'hostile':''}">
+      <div class="por">${portrait(s.portrait,'p'+s.id)}</div>
+      <div class="info">
+        <div class="nm">${s.name}</div>
+        <div class="rl">${s.role} · ${s.register}${asked?` · ${E.ar(asked)} سؤال`:''}</div>
+        ${moodBar(h)}
+      </div>
+      <button class="icon-btn" data-talk="${s.id}">اسأله</button>
+    </div>`;
+  }).join('')+`<div class="ghost-note">كل واحد فيهم عنده حاجة بيخبيها. مش كل حاجة مخبية هي الجريمة.</div>`;
+}
+function tabTalk(){
+  const id=ST.talk||CASE.cast[0].id, s=CASE.cast.find(x=>x.id===id);
+  const log=ST.state.log.filter(x=>x.charId===id);
+  const shifted=log.some(x=>x.shift);
+  return `
+   <div class="chips">
+     ${CASE.cast.map(c=>`<button class="chip ${c.id===id?'on':''}" data-talk="${c.id}">${c.name.split(' ')[0]}</button>`).join('')}
+   </div>
+   <div class="chat" id="chat">
+     ${log.length?log.map(x=>x.me
+        ?`<div class="bub me">${x.text}</div>`
+        :`<div class="bub them"><span class="who-s">${s.name}</span>${x.text}
+           ${x.shift?`<div class="shift">↔ الرواية اتغيرت</div>`:''}
+           <div class="act"><button data-sayt="${x.i}">🔊 اسمع تاني</button></div></div>`).join('')
+       :`<div class="ghost-note">${s.name} مستني. اسأله بأي طريقة تحب — بالكلام العادي، أو اضغط عليه.</div>`}
+     ${shifted?`<div class="ev" style="margin-top:6px"><div class="ev-top"><span class="ev-kind">مقارنة</span><span class="ev-title">الرواية الأولانية</span></div>
+        <p>${(log.find(x=>!x.me&&x.topic==='alibi')||{}).text||''}</p></div>`:''}
+   </div>
+   <div class="composer">
+     <div class="chips">
+       ${['فين كنت الساعة دي؟','مين تشك فيه؟','اللي ضاع كان فين؟','كلمني عن شغلك هنا','إنت متضايق مني؟'].map(q=>`<button class="chip" data-q="${q}">${q}</button>`).join('')}
+     </div>
+     <div class="ask">
+       <input id="q" placeholder="اكتب سؤالك لـ${s.name.split(' ')[0]}…" autocomplete="off">
+       <button data-a="send">ابعت</button>
+     </div>
+   </div>`;
+}
+function tabBoard(){
+  const pins=ST.pinned.map(id=>CASE.evidence.find(e=>e.id===id)).filter(Boolean);
+  return `
+   <div class="section-t">الحاجات اللي ثبّتها</div>
+   <div class="pinlist">
+     ${pins.length?pins.map(e=>`<div class="pin">${e.text}</div>`).join(''):`<div class="ghost-note">لسه مفيش حاجة مثبتة. اضغط 📌 على أي دليل عشان يفضل قصادك.</div>`}
+   </div>
+   <div class="section-t">دفترك</div>
+   <textarea class="note" id="note" placeholder="اكتب هنا اللي لاحظته: تناقض، وقت، حاجة ناقصة…">${ST.notes||''}</textarea>
+   <div class="section-t">المشتبهين</div>
+   ${CASE.cast.map(s=>{
+      const related=CASE.evidence.filter(e=>e.about===s.id&&ST.pinned.includes(e.id)).length;
+      return `<div class="item"><span class="n">${s.name.split(' ')[0]}</span><span class="t">${s.role}<div class="s">${related?E.ar(related)+' دليل مثبت ضده':'مفيش دليل مثبت'}</div></span></div>`;
+    }).join('')}
+  `;
+}
+
+/* ---------- wiring ---------- */
+function wireCase(){
+  app.onclick=e=>{
+    const t=e.target.closest('[data-tab]'); if(t){haptic(8);SFX.tap();TAB=t.dataset.tab;renderCase();return;}
+    const p=e.target.closest('[data-pin]');
+    if(p){const id=p.dataset.pin;const i=ST.pinned.indexOf(id);
+      if(i>=0)ST.pinned.splice(i,1);else ST.pinned.push(id);
+      haptic(14);SFX.pin();save();renderTab();return;}
+    const sy=e.target.closest('[data-say]');
+    if(sy){const ev=CASE.evidence.find(x=>x.id===sy.dataset.say);if(ev)speak(ev.title+'. '+ev.text,{pitch:.95,rate:.98});return;}
+    const st=e.target.closest('[data-sayt]');
+    if(st){const x=ST.state.log[+st.dataset.sayt];if(x)speak(x.text,voiceOf(x.charId));return;}
+    const tk=e.target.closest('[data-talk]');
+    if(tk){haptic(8);SFX.tap();ST.talk=tk.dataset.talk;TAB='talk';renderCase();setTimeout(()=>{const q=$('#q');if(q)q.focus();},80);return;}
+    const q=e.target.closest('[data-q]');
+    if(q){sendQ(q.dataset.q);return;}
+    const b=e.target.closest('[data-a]'); if(!b)return;
+    const a=b.dataset.a; haptic(10);
+    if(a==='home'){save();go('home');}
+    if(a==='listen-brief'){speak(CASE.brief,{pitch:.92,rate:.97});}
+    if(a==='send'){const inp=$('#q');if(inp&&inp.value.trim())sendQ(inp.value.trim());}
+    if(a==='accuse'){accuseSheet();}
+    if(a==='hint'){hint();}
+  };
+  app.oninput=e=>{
+    if(e.target.id==='note'){ST.notes=e.target.value;clearTimeout(window._nt);window._nt=setTimeout(()=>{P.active=ST;save();},400);}
+  };
+  app.onkeydown=e=>{
+    if(e.target.id==='q'&&e.key==='Enter'){e.preventDefault();const v=e.target.value.trim();if(v)sendQ(v);}
+  };
+}
+function voiceOf(id){const s=CASE.cast.find(x=>x.id===id);return s?s.voice:{pitch:1,rate:1};}
+function sendQ(q){
+  const id=ST.talk||CASE.cast[0].id, s=CASE.cast.find(x=>x.id===id);
+  ST.state.log.push({me:true,charId:id,text:q,i:ST.state.log.length});
+  const res=E.ask(CASE,id,q,ST.state);
+  const last=ST.state.log[ST.state.log.length-1];
+  if(last&&!last.me)last.i=ST.state.log.length-1;
+  if(res.unlock&&ST.unlocked.indexOf(res.unlock)<0){ST.unlocked.push(res.unlock);toast('دليل جديد دخل الملف');SFX.pin();haptic(18);}
+  P.active=ST;save();renderTab();
+  const chat=$('#chat'); if(chat)chat.scrollIntoView({block:'end'});
+  speak(res.text,s.voice);
+  if(res.shift){toast('الرواية اتغيرت — بص على المقارنة');}
+}
+function hint(){
+  const un=ST.unlocked.length, asked=ST.state.log.filter(x=>!x.me).length;
+  const locked=CASE.evidence.filter(e=>e.via&&!ST.unlocked.includes(e.via)).length;
+  const shifts=ST.state.log.filter(x=>x.shift).length;
+  let msg;
+  if(!asked)msg='لسه محدش اتسأل. الاستجواب بيفتح حاجات مش موجودة في الورق.';
+  else if(locked)msg='في حاجة لسه ماوصلناش. اسأل الناس عن اللي ضاع بالظبط، ومين كان عارف هو فين.';
+  else if(!shifts)msg='جرّب تسأل نفس الشخص عن الوقت مرتين. الرواية اللي بتتغير هي اللي بتفضح.';
+  else if(!ST.pinned.length)msg='ثبّت الأدلة اللي بتحط حد في المكان في نفس الدقيقة.';
+  else msg='شوف مين الوحيد اللي عنده سجل بيحطه جوه المكان، وكلامه عن مكانه التاني مش متساند بحاجة.';
+  overlay.innerHTML=`<div class="sheet"><div class="box"><h3>مساعدة</h3><p style="font-family:var(--serif);font-size:16px;line-height:1.9">${msg}</p>
+   <div class="row"><button class="btn btn-ghost" data-c="1">تمام</button></div></div></div>`;
+  overlay.onclick=e=>{if(e.target.closest('[data-c]')||e.target===overlay)overlay.innerHTML='';};
+}
+function accuseSheet(){
+  let pick=null;
+  overlay.innerHTML=`<div class="sheet"><div class="box">
+    <h3>مين الفاعل؟</h3>
+    <p class="small">القرار نهائي. لو غلطت هقولك إيه اللي ضيّعك، وهتشوف الحقيقة كلها.</p>
+    <div class="pick">
+      ${CASE.cast.map(s=>`<button data-p="${s.id}"><span class="por" style="width:34px;height:34px;border-radius:10px;overflow:hidden;display:inline-block">${portrait(s.portrait,'a'+s.id)}</span> ${s.name} <span class="small">${s.role}</span></button>`).join('')}
+    </div>
+    <button class="btn btn-primary" data-go="1" disabled style="opacity:.5">اتهمه</button>
+    <div class="row"><button class="btn btn-ghost" data-c="1">لسه مش متأكد</button></div>
+  </div></div>`;
+  const go=$('[data-go]',overlay);
+  overlay.onclick=e=>{
+    const p=e.target.closest('[data-p]');
+    if(p){pick=p.dataset.p;[...overlay.querySelectorAll('[data-p]')].forEach(x=>x.classList.toggle('sel',x===p));
+      go.disabled=false;go.style.opacity='1';haptic(8);SFX.tap();return;}
+    if(e.target.closest('[data-go]')&&pick){overlay.innerHTML='';haptic(24);commit(pick);return;}
+    if(e.target.closest('[data-c]')||e.target===overlay)overlay.innerHTML='';
+  };
+}
+function commit(id){
+  const ok=id===CASE.culprit, s=CASE.cast.find(x=>x.id===id);
+  ST.solved=ok; ST.answer=id; ST.endedAt=Date.now();
+  P.solved+=ok?1:0;
+  const tk=todayKey();
+  if(ok){
+    if(P.lastDay!==tk){P.streak=(P.lastDay===tk-1||P.lastDay===prevDayKey(tk))?P.streak+1:1;P.lastDay=tk;}
+  }
+  P.history=P.history||[];
+  P.history.push({seed:CASE.seed,title:CASE.title,place:CASE.place,day:fmtDay(new Date()),solved:ok,no:P.history.length+1});
+  if(P.history.length>60)P.history=P.history.slice(-60);
+  P.active=null; P.todaySeed=P.todaySeed||tk; save();
+  reveal(ok,id);
+}
+function prevDayKey(tk){const y=Math.floor(tk/10000),m=Math.floor(tk/100)%100,d=tk%100;const dt=new Date(y,m-1,d-1);return dt.getFullYear()*10000+(dt.getMonth()+1)*100+dt.getDate();}
+function reveal(ok,pickedId){
+  stopTick(); bottom.classList.add('hidden');
+  const c=CASE.cast.find(x=>x.id===CASE.culprit), w=CASE.cast.find(x=>x.id===pickedId);
+  const v=CASE.verdicts[pickedId]||{};
+  SFX.sting(); setTimeout(()=>ok?SFX.good():SFX.bad(),700);
+  overlay.innerHTML=`<div class="veil"><div class="stage">
+    <div class="lab">${ok?'القضية اتقفلت':'غلط'}</div>
+    <h2>${ok?'برافو. جبتها من الأدلة.':'مش هو ده اللي عملها.'}</h2>
+    <div class="sub">${CASE.title} · ${CASE.place} · ${CASE.timeLabel}</div>
+    ${ok?'':`<div class="verdict bad"><b>اللي ضيّعك</b>${w.name}: ${v.misread||''}<br><br>${v.whyNot||''}</div>`}
+    <div class="lab" style="margin-top:18px">سلسلة الاستنتاج</div>
+    ${CASE.chain.map((st,i)=>`<div class="step" style="animation-delay:${.25+i*.45}s"><span class="no">${E.ar(i+1)}</span><p>${st.text}</p></div>`).join('')}
+    <div class="culprit" style="animation-delay:${.3+CASE.chain.length*.45}s">
+      <div class="por">${portrait(c.portrait,'r'+c.id)}</div>
+      <div><div class="nm">${c.name}</div><div class="rl">${c.role} — هو اللي عملها</div></div>
+    </div>
+    <div class="row" style="animation:rise .5s ${.6+CASE.chain.length*.45}s forwards;opacity:0">
+      <button class="btn btn-primary" data-x="new">قضية تانية</button>
+    </div>
+    <div class="row" style="animation:rise .5s ${.75+CASE.chain.length*.45}s forwards;opacity:0">
+      <button class="btn btn-ghost" data-x="home">الملفات</button>
+      <button class="btn btn-ghost" data-x="again">اسمع الحل</button>
+    </div>
+    <div class="small" style="margin-top:16px;animation:rise .5s ${.9+CASE.chain.length*.45}s forwards;opacity:0">
+      ${ok?`عدادك بقى ${E.ar(P.streak)} يوم متتابع · ${E.ar(P.solved)} قضية اتحلّت`:`المستوى هيفضل زي ما هو، والقضية الجديدة هتيجي بنفس الصعوبة`}
+    </div>
+  </div></div>`;
+  overlay.onclick=e=>{
+    const b=e.target.closest('[data-x]'); if(!b)return;
+    const x=b.dataset.x; overlay.innerHTML=''; haptic(10);
+    if(x==='new')startCase(Math.floor(Math.random()*1e9),{});
+    if(x==='home')go('home');
+    if(x==='again')speak(CASE.chain.map(s=>s.text).join('. '),{pitch:.95,rate:.95});
+  };
+}
+
+/* ---------- boot ---------- */
+loadVoices();
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
+window.addEventListener('beforeunload',save);
+if(P.active&&!P.active.solved){resumeCase();}
+else if(!P.seen){P.seen=1;save();startCase(P.todaySeed||todayKey(),{daily:true});}
+else{go('home');}
+})();
