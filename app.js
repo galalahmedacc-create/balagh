@@ -136,6 +136,11 @@ function renderHome(){
      </div>
      <div class="small" style="margin-top:12px">قضية النهاردة بتتغير كل يوم. اللي بتفتحه بنفسك بيتحسب في ملفك برضه.</div>
    </div>
+   ${(P.cold&&P.cold.length)?`<div class="section-t">ملفات رجعت</div>
+     <div class="list">${P.cold.map((c,i)=>{
+        const due=dayNum()>=c.returnAt, left=Math.max(0,c.returnAt-dayNum());
+        return `<div class="item"><span class="n">↩</span><span class="t">${c.title}<div class="s">${c.place} · ${c.missed} مشي وساب القضية مفتوحة</div></span>
+          ${due?`<button class="icon-btn" data-cold="${i}">افتحها</button>`:`<span class="badge lock">بعد ${E.ar(left)} يوم</span>`}</div>`;}).join('')}</div>`:''}
    <div class="section-t">ملفك</div>
    <div class="list">
      ${h.length?h.map((c,i)=>`<div class="item"><span class="n">#${E.ar(c.no||i+1)}</span>
@@ -160,6 +165,8 @@ function wireHome(){
     if(a==='daily'){ac();SFX.open();startCase(P.todaySeed||todayKey(),{daily:true});}
     if(a==='new'){ac();SFX.tap();askNew();}
     if(a==='resume'){resumeCase();}
+    const cl=b.dataset.cold;
+    if(cl!==undefined&&cl!==''){const c=P.cold[+cl];if(c){ac();SFX.open();startCase(c.seed,{level:Math.min(6,c.level+1),cold:true});}}
     if(a==='snd'){P.settings.sound=!P.settings.sound;save();if(P.settings.sound){ac();roomTone(true);}else roomTone(false);renderHome();}
     if(a==='vox'){P.settings.voice=!P.settings.voice;save();renderHome();}
   };
@@ -213,6 +220,7 @@ function renderCase(){
      </div>
      <h2>${CASE.title}</h2>
      <div class="case-sub"><span>📍 ${CASE.place} — ${CASE.area}</span><span>🕐 ${CASE.timeLabel}</span><span>👤 ${E.ar(CASE.cast.length)} مشتبه</span></div>
+     ${ST.cold?`<div class="verdict bad" style="margin:12px 0 0"><b>القضية رجعت</b>الفاعل مشي المرة اللي فاتت، وحصلت حاجة تانية في نفس المكان. الملف ده مفتوح تاني، والمشتبهين اتغيروا.</div>`:''}
      <div class="brief">${CASE.brief}</div>
      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px">
        <div class="clock ${cls}" id="clock">⏳ ${t}</div>
@@ -231,6 +239,7 @@ function renderCase(){
   bottom.classList.remove('hidden');
   bottom.innerHTML=`<div class="inner">
      <button class="btn commit" data-a="accuse">اتهم حد</button>
+     <button class="icon-btn" data-a="partner">فؤاد</button>
      <button class="icon-btn" data-a="hint">مساعدة</button>
    </div>`;
   wireCase();
@@ -279,7 +288,10 @@ function tabEvidence(){
         </div>
       </div>
     </div>`;
-  }).join('')+(locked?`<div class="ghost-note">فيه ${E.ar(locked)} حاجة لسه ماوصلناش. الكلام في الاستجواب بيفتح حاجات مش مكتوبة في الورق.</div>`:'');
+  }).join('')+`<div class="ev" style="border-color:rgba(201,162,39,.25);background:rgba(201,162,39,.05)" data-a="partner">
+     <div class="ev-top"><span class="ev-kind" style="color:var(--gold)">عم فؤاد</span><span class="ev-title">شريكك في القضية</span></div>
+     <p>${partnerSays(ST.pinned.length?'pin':'onStart').text}</p>
+     <div class="ev-foot"><span class="ev-timer">اضغط تسمع رأيه في المشتبهين</span></div></div>`+(locked?`<div class="ghost-note">فيه ${E.ar(locked)} حاجة لسه ماوصلناش. الكلام في الاستجواب بيفتح حاجات مش مكتوبة في الورق.</div>`:'');
 }
 function moodBar(h){let s='';for(let i=0;i<5;i++)s+=`<i class="${i<Math.min(5,Math.round(h/1.2))?'on':''}"></i>`;return `<div class="mood">${s}</div>`;}
 function tabPeople(){
@@ -344,6 +356,48 @@ function tabBoard(){
   `;
 }
 
+
+/* ---------- partner: عم فؤاد ---------- */
+function partnerLines(){
+  if(CASE._pl)return CASE._pl;
+  const r=(n)=>{const x=Math.sin(CASE.seed*12.9898+n*78.233)*43758.5453;return x-Math.floor(x);};
+  const inn=CASE.cast.filter(x=>x.id!==CASE.culprit);
+  const scape=inn[Math.floor(r(1)*inn.length)];
+  const c=CASE.cast.find(x=>x.id===CASE.culprit);
+  const lines={
+    intro:'أنا فؤاد. قعدت تلاتين سنة في القسم، ودلوقتي بساعدك. مش هحلّها لك، بس هقولك أنا شايف إيه.',
+    onStart:['اقرا الورق الأول. اللي بيحكي كتير بيسيب تفاصيل.','بلاش تتسرع. الحرامي دايماً عنده حكاية جاهزة.','خد بالك من الوقت. الساعة هي اللي بتفضح الناس.'],
+    wrong:[scape.name+'؟ أنا حاسس إنه هو. عنده حاجة مش مريحاني.','أنا شاكك في '+scape.name+'. شوف كلامه تاني.'],
+    right:['اللي عنده سجل بيحطه في المكان، ده اللي بيوقع.','دور على اللي كلامه مش متساند بحاجة ملموسة.'],
+    press:['اضغطه. اللي بيكدب بيتلخبط لما تسأله نفس السؤال مرتين.','ماتزعّلهوش أوي، الراجل هيسكت ومش هتقدر تطلّع منه حاجة.'],
+    pin:['ثبّت ده. الورق اللي مثبت مش بيتنسي.','حلو. حط ده جنب الباقي وشوف الصورة.']
+  };
+  CASE._pl={lines,scape,c};
+  return CASE._pl;
+}
+function partnerSays(kind){
+  const pl=partnerLines(); const arr=pl.lines[kind]||pl.lines.onStart;
+  const i=Math.floor(Math.random()*arr.length);
+  return {name:'عم فؤاد', text:arr[i], voice:{pitch:.78,rate:.94}};
+}
+function partnerPanel(){
+  const pl=partnerLines();
+  const pin=ST.pinned.length, asked=ST.state.log.filter(x=>!x.me).length;
+  const tips=[];
+  tips.push(pl.lines.intro);
+  tips.push(pin?'ثبتت '+E.ar(pin)+' حاجة. كويس.':'لسه مفيش حاجة مثبتة. الورق اللي مش مثبت بيتنسي.');
+  tips.push(asked>3?pl.lines.press[0]:pl.lines.onStart[1]);
+  tips.push(pl.lines.wrong[0]);
+  overlay.innerHTML=`<div class="sheet"><div class="box">
+    <h3>عم فؤاد</h3><p class="small">شريكك في كل قضية. رأيه مش حكم — ساعات بيغلط.</p>
+    <div class="pinlist" style="margin-top:14px">
+      ${tips.map(t=>`<div class="pin">${t}</div>`).join('')}
+    </div>
+    <div class="row"><button class="btn btn-ghost" data-pc="1">تمام يا فؤاد</button></div>
+  </div></div>`;
+  overlay.onclick=e=>{if(e.target.closest('[data-pc]')||e.target===overlay)overlay.innerHTML='';};
+}
+
 /* ---------- wiring ---------- */
 function wireCase(){
   app.onclick=e=>{
@@ -369,6 +423,7 @@ function wireCase(){
     if(a==='send'){const inp=$('#q');if(inp&&inp.value.trim())sendQ(inp.value.trim());}
     if(a==='accuse'){accuseSheet();}
     if(a==='hint'){hint();}
+    if(a==='partner'){partnerPanel();}
   };
   app.oninput=e=>{
     if(e.target.id==='note'){ST.notes=e.target.value;clearTimeout(window._nt);window._nt=setTimeout(()=>{P.active=ST;save();},400);}
@@ -389,6 +444,8 @@ function sendQ(q){
   const chat=$('#chat'); if(chat)chat.scrollIntoView({block:'end'});
   speak(res.text,s.voice);
   if(res.shift){toast('الرواية اتغيرت — بص على المقارنة');}
+  const ans=ST.state.log.filter(x=>!x.me).length;
+  if(ans===2||ans===5){const p=partnerSays(ans===2?'press':'pin');setTimeout(()=>{toast('عم فؤاد: '+p.text);},900);}
 }
 function hint(){
   const un=ST.unlocked.length, asked=ST.state.log.filter(x=>!x.me).length;
@@ -435,6 +492,11 @@ function commit(id){
   P.history=P.history||[];
   P.history.push({seed:CASE.seed,title:CASE.title,place:CASE.place,day:fmtDay(new Date()),solved:ok,no:P.history.length+1});
   if(P.history.length>60)P.history=P.history.slice(-60);
+  if(!ok){
+    P.cold=P.cold||[];
+    P.cold.push({seed:CASE.seed,level:CASE.level,title:CASE.title,place:CASE.place,
+      day:fmtDay(new Date()),returnAt:dayNum()+7,missed:s.name,culprit:CASE.culpritName});
+  } else if(P.cold&&P.cold.length){P.cold=P.cold.filter(c=>c.seed!==CASE.seed);}
   P.active=null; P.todaySeed=P.todaySeed||tk; save();
   reveal(ok,id);
 }
