@@ -217,7 +217,7 @@ function askNew(){
 function startCase(seed,opts){
   const lvl=opts.level||level();
   CASE=E.buildCase(seed,lvl);
-  ST={seed,level:lvl,startedAt:Date.now(),pinned:[],notes:'',state:E.newState(),solved:false,answer:null,unlocked:[],daily:!!opts.daily,gone:[]};
+  ST={seed,level:lvl,startedAt:Date.now(),pinned:[],notes:'',state:E.newState(),solved:false,answer:null,unlocked:[],daily:!!opts.daily,gone:[],tutorial:!!opts.tutorial,step:0};
   P.active=ST; save();
   TAB='evidence'; go('case'); SFX.sting();
 }
@@ -230,6 +230,26 @@ function resumeCase(){
   TAB='evidence'; go('case');
 }
 function stopTick(){if(TICK){clearInterval(TICK);TICK=null;}}
+
+/* ---------- coach & next action ---------- */
+function asked(){return ST.state.log.filter(x=>!x.me).length;}
+function coachStep(){
+  if(!ST.tutorial)return null;
+  const s0=CASE.cast[0], steps=[
+    {t:'ده بلاغ. اقراه مرة واحدة: إيه اللي ضاع، والساعة كام. مش محتاج تفهم كل حاجة دلوقتي.',b:'تمام',go:()=>{TAB='people';renderCase();}},
+    {t:'دوس على '+s0.name.split(' ')[0]+' واسأله سؤال واحد بس: فين كان الساعة دي.',b:'اسأله',go:()=>{ST.talk=s0.id;TAB='talk';renderCase();setTimeout(()=>sendQ('فين كنت الساعة دي؟'),120);}},
+    {t:'بص على رده. لو روايته اتغيرت، يبقى لقيته. اسأله نفس السؤال تاني.',b:'اسأله تاني',go:()=>sendQ('فين كنت الساعة دي؟')},
+    {t:'روح للأدلة. فيه دليل بيحط حد في المكان في نفس الدقيقة — ثبّته.',b:'وريني الأدلة',go:()=>{TAB='evidence';renderCase();}},
+    {t:'خلاص، إنت عارف. اتهمه.',b:'اتهمه',go:()=>{ACCUSE={pick:null};TAB='accuse';renderCase();}}
+  ];
+  return steps[Math.min(ST.step||0,steps.length-1)];
+}
+function nextAction(){
+  if(TAB==='accuse')return {label:'رجوع للأدلة',run:()=>{ACCUSE=null;TAB='evidence';renderCase();}};
+  if(asked()===0)return {label:'ابدأ الاستجواب',run:()=>{ST.talk=(ST.talk||CASE.cast[0].id);TAB='talk';renderCase();}};
+  if(!ST.pinned.length)return {label:'ثبّت دليل',run:()=>{TAB='evidence';renderCase();}};
+  return {label:'اتهم حد',run:()=>{ACCUSE={pick:null};TAB='accuse';renderCase();}};
+}
 
 /* ---------- case screen ---------- */
 function renderCase(){
@@ -252,6 +272,7 @@ function renderCase(){
        <button class="icon-btn" data-a="listen-brief">🔊 اسمع القضية</button>
      </div>
    </div>
+   ${(function(){const c=coachStep();return c?`<div class="coach"><div class="ct">${c.t}</div><button class="btn btn-primary btn-sm" data-a="coachgo">${c.b}</button></div>`:'';})()}
    <div class="tabs">
      ${[['evidence','الأدلة'],['people','المشتبهين'],['talk','الاستجواب'],['board','الدفتر']].map(([id,lb])=>{
         const n=id==='talk'?ST.state.log.filter(x=>!x.me).length:0;
@@ -262,10 +283,10 @@ function renderCase(){
   renderTab();
   setTimeout(()=>{const ch=$('#chat');if(ch)ch.scrollIntoView({block:'end'});},60);
   bottom.classList.remove('hidden');
+  const na=nextAction();
   bottom.innerHTML=`<div class="inner">
-     <button class="btn commit" data-a="accuse">اتهم حد</button>
-     <button class="icon-btn" data-a="partner">فؤاد</button>
-     <button class="icon-btn" data-a="hint">مساعدة</button>
+     <button class="btn commit" data-a="next">${na.label}</button>
+     <button class="icon-btn" data-a="help">؟</button>
    </div>`;
   wireCase();
   startTick();
@@ -315,10 +336,7 @@ function tabEvidence(){
         </div>
       </div>
     </div>`;
-  }).join('')+`<div class="ev" style="border-color:rgba(201,162,39,.25);background:rgba(201,162,39,.05)" data-a="partner">
-     <div class="ev-top"><span class="ev-kind" style="color:var(--gold)">عم فؤاد</span><span class="ev-title">شريكك في القضية</span></div>
-     <p>${partnerSays(ST.pinned.length?'pin':'onStart').text}</p>
-     <div class="ev-foot"><span class="ev-timer">اضغط تسمع رأيه في المشتبهين</span></div></div>`+(locked?`<div class="ghost-note">فيه ${E.ar(locked)} حاجة لسه ماوصلناش. الكلام في الاستجواب بيفتح حاجات مش مكتوبة في الورق.</div>`:'');
+  }).join('')+''+(locked?`<div class="ghost-note">فيه ${E.ar(locked)} حاجة لسه ماوصلناش. الكلام في الاستجواب بيفتح حاجات مش مكتوبة في الورق.</div>`:'');
 }
 function moodBar(h){let s='';for(let i=0;i<5;i++)s+=`<i class="${i<Math.min(5,Math.round(h/1.2))?'on':''}"></i>`;return `<div class="mood">${s}</div>`;}
 function tabPeople(){
@@ -358,7 +376,7 @@ function tabTalk(){
    </div>
    <div class="composer">
      <div class="chips">
-       ${['فين كنت الساعة دي؟','مين تشك فيه؟','اللي ضاع كان فين؟','كلمني عن شغلك هنا','إنت متضايق مني؟'].map(q=>`<button class="chip" data-q="${q}">${q}</button>`).join('')}
+       ${['فين كنت الساعة دي؟','مين تشك فيه؟'].map(q=>`<button class="chip" data-q="${q}">${q}</button>`).join('')}
      </div>
      <div class="ask">
        <input id="q" placeholder="اكتب سؤالك لـ${s.name.split(' ')[0]}…" autocomplete="off">
@@ -421,6 +439,25 @@ function partnerSays(kind){
   const i=Math.floor(Math.random()*arr.length);
   return {name:'عم فؤاد', text:arr[i], voice:{pitch:.78,rate:.94}};
 }
+function helpSheet(){
+  overlay.innerHTML=`<div class="sheet"><div class="box">
+    <h3>محتاج إيه؟</h3>
+    <div class="pick">
+      <button data-h="hint">💡 إيه الخطوة الجاية؟</button>
+      <button data-h="partner">👤 رأي عم فؤاد</button>
+      <button data-h="flash">🎬 إعادة تمثيل المشهد</button>
+      <button data-h="voice">🔊 الصوت المستخدم</button>
+    </div>
+    <div class="row"><button class="btn btn-ghost" data-h="close">اقفل</button></div>
+  </div></div>`;
+  overlay.onclick=e=>{const b=e.target.closest('[data-h]');if(!b)return;
+    const h=b.dataset.h; overlay.innerHTML='';
+    if(h==='hint')hint();
+    if(h==='partner')partnerPanel();
+    if(h==='flash')openFlash(ST.talk||CASE.cast[0].id);
+    if(h==='voice')toast(P.settings.voiceNote||'الصوت الافتراضي');
+  };
+}
 function partnerPanel(){
   const pl=partnerLines();
   const pin=ST.pinned.length, asked=ST.state.log.filter(x=>!x.me).length;
@@ -467,6 +504,9 @@ function wireCase(){
     if(a==='accuse'){ACCUSE={pick:null};TAB='accuse';renderCase();}
     if(a==='hint'){hint();}
     if(a==='partner'){partnerPanel();}
+    if(a==='next'){nextAction().run();return;}
+    if(a==='help'){helpSheet();return;}
+    if(a==='coachgo'){const c=coachStep();if(c){ST.step=Math.min((ST.step||0)+1,4);save();c.go();}return;}
     if(a==='confirm'){if(ACCUSE&&ACCUSE.pick){const id=ACCUSE.pick;ACCUSE=null;commit(id);}else toast('اختار حد الأول');}
     if(a==='cancelacc'){ACCUSE=null;TAB='evidence';renderCase();}
   };
@@ -685,6 +725,6 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
 window.addEventListener('beforeunload',save);
 if(P.todaySeed!==todayKey()){P.todaySeed=todayKey();save();}
 if(P.active&&!P.active.solved){resumeCase();}
-else if(!P.seen){P.seen=1;save();startCase(P.todaySeed,{daily:true});}
+else if(!P.seen){P.seen=1;save();startCase(9,{tutorial:true});}
 else{go('home');}
 })();
