@@ -155,7 +155,7 @@ function renderHome(){
    </div>
    <div class="small" style="margin:12px 2px 0">${P.settings.voiceNote||'الصوت بيتظبط حسب اللي على جهازك.'}</div>
   `;
-  bottom.classList.add('hidden'); bottom.innerHTML='';
+  bottom.classList.add('hidden'); bottom.innerHTML=''; bottom.onclick=null;
   wireHome();
 }
 function wireHome(){
@@ -400,7 +400,7 @@ function partnerPanel(){
 
 /* ---------- wiring ---------- */
 function wireCase(){
-  app.onclick=e=>{
+  const handler=e=>{
     const t=e.target.closest('[data-tab]'); if(t){haptic(8);SFX.tap();TAB=t.dataset.tab;renderCase();return;}
     const p=e.target.closest('[data-pin]');
     if(p){const id=p.dataset.pin;const i=ST.pinned.indexOf(id);
@@ -425,6 +425,7 @@ function wireCase(){
     if(a==='hint'){hint();}
     if(a==='partner'){partnerPanel();}
   };
+  app.onclick=handler; bottom.onclick=handler;
   app.oninput=e=>{
     if(e.target.id==='note'){ST.notes=e.target.value;clearTimeout(window._nt);window._nt=setTimeout(()=>{P.active=ST;save();},400);}
   };
