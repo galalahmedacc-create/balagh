@@ -500,7 +500,7 @@ function accuseSheet(){
   </div></div>`;
   const go=$('[data-go]',overlay);
   go.removeAttribute('disabled'); go.style.opacity='.45';
-  go.addEventListener('click',ev=>{ev.stopPropagation();if(pick){overlay.innerHTML='';haptic(24);commit(pick);}else{toast('اختار حد الأول');}});
+  go.addEventListener('click',ev=>{ev.stopPropagation();ev.preventDefault();if(pick){try{haptic(24);commit(pick);}catch(e){toast('خطأ: '+e.message);}}else{toast('اختار حد الأول');}});
   overlay.onclick=e=>{
     const p=e.target.closest('[data-p]');
     if(p){pick=p.dataset.p;[...overlay.querySelectorAll('[data-p]')].forEach(x=>x.classList.toggle('sel',x===p));
@@ -510,6 +510,9 @@ function accuseSheet(){
   };
 }
 function commit(id){
+ try{return commitInner(id);}catch(err){toast('خطأ: '+err.message);console.error(err);}
+}
+function commitInner(id){
   const ok=id===CASE.culprit, s=CASE.cast.find(x=>x.id===id);
   ST.solved=ok; ST.answer=id; ST.endedAt=Date.now();
   P.solved+=ok?1:0;
