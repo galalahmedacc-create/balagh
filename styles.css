@@ -207,3 +207,7 @@ p{margin:0;line-height:1.95}
 .case-stamp{position:absolute;top:calc(10px + var(--safe-t));left:20px;font-family:var(--serif);font-size:9px;color:var(--stamp);
   border:1px solid var(--stamp);padding:2px 6px;transform:rotate(-4deg);opacity:.8}
 .case-head{position:relative}
+.letterhead{font-family:var(--mono);font-size:8.5px;letter-spacing:2.2px;color:var(--pencil);margin:10px 0 4px;
+  padding-bottom:4px;border-bottom:3px double var(--rule);text-transform:uppercase}
+.case-stamp{position:static;display:inline-block;margin:8px 0 0;transform:rotate(-3deg)}
+.case-head .line1{border-bottom:0;padding-bottom:0}
