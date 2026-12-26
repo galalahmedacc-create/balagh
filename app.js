@@ -193,6 +193,8 @@ function resumeCase(){
   const a=P.active; if(!a)return;
   CASE=E.buildCase(a.seed,a.level);
   ST=a; if(!ST.state)ST.state=E.newState(); if(!ST.unlocked)ST.unlocked=[]; if(!ST.gone)ST.gone=[];
+  const spent=(Date.now()-ST.startedAt)/1000;
+  if(spent>CASE.clockSec*0.9){ST.startedAt=Date.now()-Math.round(CASE.clockSec*0.35)*1000;}
   TAB='evidence'; go('case');
 }
 function stopTick(){if(TICK){clearInterval(TICK);TICK=null;}}
@@ -225,6 +227,7 @@ function renderCase(){
    <div id="tabbody"></div>
   `;
   renderTab();
+  setTimeout(()=>{const ch=$('#chat');if(ch)ch.scrollIntoView({block:'end'});},60);
   bottom.classList.remove('hidden');
   bottom.innerHTML=`<div class="inner">
      <button class="btn commit" data-a="accuse">اتهم حد</button>
@@ -473,7 +476,8 @@ loadVoices();
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
 window.addEventListener('beforeunload',save);
+if(P.todaySeed!==todayKey()){P.todaySeed=todayKey();save();}
 if(P.active&&!P.active.solved){resumeCase();}
-else if(!P.seen){P.seen=1;save();startCase(P.todaySeed||todayKey(),{daily:true});}
+else if(!P.seen){P.seen=1;save();startCase(P.todaySeed,{daily:true});}
 else{go('home');}
 })();
