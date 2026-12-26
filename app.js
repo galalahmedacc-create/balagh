@@ -56,28 +56,53 @@ function haptic(ms){try{if(navigator.vibrate)navigator.vibrate(ms||12);}catch(e)
 function toast(msg){toastEl.textContent=msg;toastEl.classList.add('on');clearTimeout(toast._t);toast._t=setTimeout(()=>toastEl.classList.remove('on'),2200);}
 
 /* ---------- voice ---------- */
-let VOICES=[], VOICE=null;
+let VOICES=[], VOICE=null, VOXWARN=false;
+function scoreVoice(v){
+  const l=(v.lang||'').toLowerCase(), n=(v.name||'').toLowerCase();
+  let sc=0;
+  if(/^ar[-_]eg/.test(l))sc+=100;
+  else if(/^ar/.test(l))sc+=60;
+  else return -1;
+  if(/egypt|مصر/.test(n))sc+=20;
+  if(/google/.test(n))sc+=8;
+  if(v.localService)sc+=6;
+  return sc;
+}
 function loadVoices(){
   VOICES=(window.speechSynthesis&&speechSynthesis.getVoices())||[];
-  VOICE=VOICES.find(v=>/ar[-_]EG/i.test(v.lang+' '+v.name))||VOICES.find(v=>/^ar/i.test(v.lang))||null;
-  if(VOICES.length&&!P.settings.voiceNote){
-    P.settings.voiceNote=VOICE?(/ar[-_]EG/i.test(VOICE.lang)?'صوت مصري متاح':'صوت عربي متاح، مش مصري'):'مفيش صوت عربي على الجهاز';
-    save();
-  }
+  const scored=VOICES.map(v=>({v,sc:scoreVoice(v)})).filter(x=>x.sc>=0).sort((a,b)=>b.sc-a.sc);
+  VOICE=scored.length?scored[0].v:null;
+  VOXWARN=!VOICE;
+  P.settings.voiceNote=VOICE
+    ? (/^ar[-_]eg/i.test(VOICE.lang)?'الصوت: مصري ('+VOICE.name+')':'الصوت عربي بس مش مصري ('+VOICE.name+') — لو جهازك فيه صوت مصري هيتحول له لوحده')
+    : 'مفيش صوت عربي على الجهاز. نزّل حزمة الصوت العربي من إعدادات الصوت في أندرويد (Google TTS) وهتلاقي الشهود بيتكلموا.';
+  save();
 }
-if(window.speechSynthesis){speechSynthesis.onvoiceschanged=loadVoices;loadVoices();}
+if(window.speechSynthesis){speechSynthesis.onvoiceschanged=loadVoices;loadVoices();setTimeout(loadVoices,600);}
+function voiceFor(charVoice,text){
+  if(!VOICE)return null;
+  const alt=VOICES.filter(v=>scoreVoice(v)>=0);
+  if(alt.length<2)return VOICE;
+  // pick by line length and character pitch so consecutive lines are not identical
+  const i=(text?text.length:0)%alt.length;
+  return alt[i];
+}
 function speak(text,voice){
   if(!P.settings.voice||!window.speechSynthesis)return;
+  if(!VOICE){toast('مفيش صوت عربي على الجهاز — الكلام مكتوب قدامك');return;}
   try{
     speechSynthesis.cancel();
-    const u=new SpeechSynthesisUtterance(text.replace(/[«»]/g,''));
-    if(VOICE)u.voice=VOICE;
-    u.lang=VOICE?VOICE.lang:'ar-EG';
-    u.pitch=(voice&&voice.pitch)||1; u.rate=(voice&&voice.rate)||1;
-    speechSynthesis.speak(u);
+    const clean=String(text).replace(/[«»"]/g,'');
+    const parts=clean.split(/(?<=[.!؟…])\s+/).filter(Boolean).slice(0,4);
+    parts.forEach((part,idx)=>{
+      const u=new SpeechSynthesisUtterance(part);
+      u.voice=voiceFor(voice,part); u.lang=VOICE.lang;
+      u.pitch=Math.max(.5,Math.min(1.6,(voice&&voice.pitch)||1)+(idx%2?0.02:-0.02));
+      u.rate=Math.max(.7,Math.min(1.3,(voice&&voice.rate)||1));
+      speechSynthesis.speak(u);
+    });
   }catch(e){}
 }
-
 /* ---------- portraits ---------- */
 function portrait(p,size){
   const skins=['#8d6a52','#a07a5d','#7a5a44','#b18a6a','#6d4f3c','#96705a'];
