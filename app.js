@@ -269,6 +269,7 @@ function renderCase(){
        <button class="icon-btn" data-a="home">← الملفات</button>
      </div>
      <h2>${CASE.title}</h2>
+     <div class="case-stamp">سرّي — للاستخدام الداخلي</div>
      <div class="case-sub"><span>${CASE.place} — ${CASE.area}</span><span>${CASE.timeLabel}</span><span>${E.ar(CASE.cast.length)} مشتبه</span></div>
      ${ST.cold?`<div class="verdict bad" style="margin:12px 0 0"><b>القضية رجعت</b>الفاعل مشي المرة اللي فاتت، وحصلت حاجة تانية في نفس المكان. الملف ده مفتوح تاني، والمشتبهين اتغيروا.</div>`:''}
      <div class="brief">${CASE.brief}</div>
@@ -352,7 +353,7 @@ function tabPeople(){
       <div class="por"><span>${initial(s.name)}</span></div>
       <div class="info">
         <div class="nm">${s.name}</div>
-        <div class="rl">${s.role} · ${s.register}${asked?` · ${E.ar(asked)} سؤال`:''}</div>
+        <div class="rl">${s.role} · ${s.register}</div>
         ${moodBar(h)}
       </div>
       <button class="icon-btn" data-flash="${s.id}">مشهد</button>
