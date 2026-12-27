@@ -239,3 +239,7 @@ p{margin:0;line-height:1.95}
 .recon .btn-ghost{border-color:var(--ink);color:var(--ink)}
 .bub .act button{white-space:nowrap;color:var(--pencil)}
 .bub .act{letter-spacing:0}
+.hist{font-family:var(--mono);font-size:8.5px;letter-spacing:.4px;margin-top:5px}
+.hist.wronged{color:var(--stamp)}
+.hist.helped{color:#4e6b4a}
+.case-note{font-family:var(--mono);font-size:8.5px;letter-spacing:1.2px;color:var(--stamp);margin:6px 0 2px}
