@@ -243,3 +243,6 @@ p{margin:0;line-height:1.95}
 .hist.wronged{color:var(--stamp)}
 .hist.helped{color:#4e6b4a}
 .case-note{font-family:var(--mono);font-size:8.5px;letter-spacing:1.2px;color:var(--stamp);margin:6px 0 2px}
+.chat{padding-bottom:132px}
+.composer{bottom:calc(66px + var(--safe-b))}
+.tabs{margin-bottom:2px}
