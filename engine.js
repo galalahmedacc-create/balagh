@@ -87,6 +87,14 @@ function buildCase(seed,level,recall){
   const scene=r.pick(D.scenes), area=r.pick(D.areas);
   const nSusp=level<=1?3:level<=3?4:level<=4?5:6;
   const cast=buildCast(r,scene,nSusp,recall);
+  (function uniqueNames(){
+    const used={};
+    const spare=D.names.map(n=>n.n).filter(n=>!cast.some(c=>c.name===n));
+    cast.forEach(c=>{
+      if(used[c.name]){const rep=spare.shift();if(rep)c.name=rep;}
+      used[c.name]=1;
+    });
+  })();
   const culprit=cast[r.int(0,cast.length-1)].id;
   const h=r.int(10,20), m=r.pick([5,10,15,20,25,30,35,40,45,50,55]);
   const t0=clock(h,m), t1=clock(h,m+18);
