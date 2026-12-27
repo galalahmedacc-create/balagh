@@ -32,8 +32,8 @@ function regFor(role,i){const r=norm(role);
  return i%3===0?'kebir':i%2===0?'shababi':'baladi';}
 
 /* ---------- cast ---------- */
-const MALE_ROLES=['بواب','صبي','سواق','صنايعي','عامل','فني','مساعد','مندوب','شيخ'];
-const FEMALE_ROLES=['سكرتيرة','عاملة','مساعدة','بائعة','أمينة'];
+const MALE_ROLES=['بواب','صبي','سواق','صنايعي','عامل','فني','مساعد','مندوب','شيخ','ساكن الدور'];
+const FEMALE_ROLES=['سكرتيرة','عاملة','مساعدة','بائعة','أمينة','ساكنة'];
 function roleGender(role){
   const n=norm(role);
   if(FEMALE_ROLES.some(x=>n.includes(norm(x))))return 'f';
@@ -52,15 +52,16 @@ function buildCast(r,scene,count,recall){
       out.push({id:'c'+out.length,name:p.name,g:p.g,role,reg:p.reg||regFor(role,0),stance:p.stance||null,
         portrait:{skin:r.int(0,5),hair:r.int(0,4),glasses:r.chance(.28),beard:p.g==='m'&&r.chance(.5),hijab:p.g==='f'&&r.chance(.5),age:r.int(0,2)}});
     });
-    const rest=buildCastNew(r,scene,count-out.length,roles);
+    const rest=buildCastNew(r,scene,count-out.length,roles,out.map(x=>x.name));
     rest.forEach(c=>{c.id='c'+(out.length);out.push(c);});
     return out.map((c,i)=>Object.assign(c,{id:'c'+i,styleKey:(c.g==='m'?(i%2?'m_mid':'m_young'):(i%2?'f_mid':'f_young'))}));
   }
   return buildCastNew(r,scene,count,roles);
 }
-function buildCastNew(r,scene,count,rolesIn){
+function buildCastNew(r,scene,count,rolesIn,exclude){
   const roles=rolesIn||r.some(scene.roles.slice(1),count);
-  const pool=D.names.slice();
+  const ex=exclude||[];
+  const pool=D.names.filter(n=>ex.indexOf(n.n)<0);
   const picked=[];
   roles.forEach(role=>{
     const g=roleGender(role);
