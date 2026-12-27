@@ -276,6 +276,10 @@ function coachStep(){
   ];
   return steps[Math.min(ST.step||0,steps.length-1)];
 }
+function refreshBottom(){
+  const na=nextAction();
+  const b=$('[data-a="next"]',bottom); if(b)b.textContent=na.label;
+}
 function nextAction(){
   if(TAB==='accuse')return {label:'رجوع للأدلة',run:()=>{ACCUSE=null;TAB='evidence';renderCase();}};
   if(asked()===0)return {label:'ابدأ الاستجواب',run:()=>{ST.talk=(ST.talk||CASE.cast[0].id);TAB='talk';renderCase();}};
@@ -520,7 +524,7 @@ function wireCase(){
     const p=e.target.closest('[data-pin]');
     if(p){const id=p.dataset.pin;const i=ST.pinned.indexOf(id);
       if(i>=0)ST.pinned.splice(i,1);else ST.pinned.push(id);
-      haptic(14);SFX.pin();save();renderTab();return;}
+      haptic(14);SFX.pin();save();renderTab();refreshBottom();return;}
     const sy=e.target.closest('[data-say]');
     if(sy){const ev=CASE.evidence.find(x=>x.id===sy.dataset.say);if(ev)speak(ev.title+'. '+ev.text,{pitch:.95,rate:.98});return;}
     const st=e.target.closest('[data-sayt]');
@@ -563,7 +567,7 @@ function sendQ(q){
   const last=ST.state.log[ST.state.log.length-1];
   if(last&&!last.me)last.i=ST.state.log.length-1;
   if(res.unlock&&ST.unlocked.indexOf(res.unlock)<0){ST.unlocked.push(res.unlock);toast('دليل جديد دخل الملف');SFX.pin();haptic(18);}
-  P.active=ST;save();renderTab();
+  P.active=ST;save();renderTab();refreshBottom();
   const chat=$('#chat'); if(chat)chat.scrollIntoView({block:'end'});
   speak(res.text,s.voice);
   if(res.shift){toast('الرواية اتغيرت — بص على المقارنة');}
