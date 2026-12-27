@@ -40,8 +40,26 @@ function roleGender(role){
   if(MALE_ROLES.some(x=>n.includes(norm(x))))return 'm';
   return 'any';
 }
-function buildCast(r,scene,count){
+function buildCast(r,scene,count,recall){
   const roles=r.some(scene.roles.slice(1),count);
+  if(recall&&recall.length){
+    const out=[];
+    recall.slice(0,Math.min(recall.length,count)).forEach(p=>{
+      let ri=roles.findIndex(role=>norm(role)===norm(p.role||'')&&(roleGender(role)==='any'||roleGender(role)===p.g));
+      if(ri<0)ri=roles.findIndex(role=>{const g=roleGender(role);return g==='any'||g===p.g;});
+      if(ri<0)ri=0;
+      const role=roles.splice(ri,1)[0]||p.role||'عامل';
+      out.push({id:'c'+out.length,name:p.name,g:p.g,role,reg:p.reg||regFor(role,0),stance:p.stance||null,
+        portrait:{skin:r.int(0,5),hair:r.int(0,4),glasses:r.chance(.28),beard:p.g==='m'&&r.chance(.5),hijab:p.g==='f'&&r.chance(.5),age:r.int(0,2)}});
+    });
+    const rest=buildCastNew(r,scene,count-out.length,roles);
+    rest.forEach(c=>{c.id='c'+(out.length);out.push(c);});
+    return out.map((c,i)=>Object.assign(c,{id:'c'+i,styleKey:(c.g==='m'?(i%2?'m_mid':'m_young'):(i%2?'f_mid':'f_young'))}));
+  }
+  return buildCastNew(r,scene,count,roles);
+}
+function buildCastNew(r,scene,count,rolesIn){
+  const roles=rolesIn||r.some(scene.roles.slice(1),count);
   const pool=D.names.slice();
   const picked=[];
   roles.forEach(role=>{
@@ -62,12 +80,12 @@ function buildCast(r,scene,count){
 }
 
 /* ---------- case ---------- */
-function buildCase(seed,level){
+function buildCase(seed,level,recall){
   level=Math.max(1,Math.min(6,level||1));
   const r=mk(seed);
   const scene=r.pick(D.scenes), area=r.pick(D.areas);
   const nSusp=level<=1?3:level<=3?4:level<=4?5:6;
-  const cast=buildCast(r,scene,nSusp);
+  const cast=buildCast(r,scene,nSusp,recall);
   const culprit=cast[r.int(0,cast.length-1)].id;
   const h=r.int(10,20), m=r.pick([5,10,15,20,25,30,35,40,45,50,55]);
   const t0=clock(h,m), t1=clock(h,m+18);
@@ -248,6 +266,19 @@ function buildKnowledge(r,C,flavor){
     }
     s.voice=STYLE[s.styleKey]||STYLE.m_mid;
     s.register=reg.tag;
+    if(s.stance==='wronged'){
+      s.startHostility=3;
+      s.historyLine='إنت اللي اتهمتني قبل كده وطلع مش أنا. أنا لسه فاكر، ومش هساعدك زي المرة اللي فاتت.';
+      s.k.alibi[0]=s.historyLine+' '+s.k.alibi[0];
+      s.k.self[1]='إنت عارف رأيي فيك من المرة اللي فاتت.';
+      s.noHedge=true;
+    } else if(s.stance==='helped'){
+      s.startHostility=0;
+      s.historyLine='إنت وقفت معايا في قضية قبل كده، وأنا مش بنسى.';
+      s.k.alibi[0]=s.historyLine+' '+s.k.alibi[0];
+      s.k.relation[0]=s.k.relation[0]+' وأنا هقولك اللي أعرفه كله.';
+      s.noHedge=true;
+    }
     const rf=Object.keys(D.roleFlavor||{}).find(k=>norm(s.role).includes(norm(k)));
     s.flavor=D.roleFlavor&&D.roleFlavor[rf]?D.roleFlavor[rf]:null;
     s.k.alibi=s.k.alibi.map(x=>x);
@@ -383,7 +414,7 @@ function ask(C,charId,q,state){
       out.evasive=true;
     }
     /* يعني where the speaker is composing an answer (stating/elaborating the point) */
-    else if(mt.topic==='alibi'&&p===1&&mk('hedge')&&state.asked%2===1&&(reg==='baladi'||reg==='kebir'||reg==='shababi')){
+    else if(mt.topic==='alibi'&&p===1&&!s.noHedge&&mk('hedge')&&state.asked%2===1&&(reg==='baladi'||reg==='kebir'||reg==='shababi')){
       out.text=mk('hedge')+' '+out.text;
     }
     /* كده as a vagueness marker when precision would cost them */
