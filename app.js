@@ -171,6 +171,11 @@ function renderHome(){
         return `<div class="item"><span class="n"></span><span class="t">${c.title}<div class="s">${c.place} · ${c.missed} مشي وساب القضية مفتوحة</div></span>
           ${due?`<button class="icon-btn" data-cold="${i}">افتحها</button>`:`<span class="badge lock">بعد ${E.ar(left)} يوم</span>`}</div>`;}).join('')}</div>`:''}
    ${P.tutorialDone?'':`<div class="row" style="margin:14px 20px 0"><button class="btn btn-ghost" data-a="tut">لسه ماشفتش الشرح — علّمني اللعبة من الأول</button></div>`}
+   ${roster().filter(p=>p.stance).length?`<div class="section-t">الناس اللي عرفتهم</div>
+     <div class="list">${roster().filter(p=>p.stance).slice(-5).reverse().map(p=>`<div class="item">
+        <span class="n">${p.name.split(' ')[0][0]}</span>
+        <span class="t">${p.name}<div class="s">${p.role}</div></span>
+        <span class="badge ${p.stance==='wronged'?'':'ok'}">${p.stance==='wronged'?'زعلان منك':'ممتن لك'}</span></div>`).join('')}</div>`:''}
    <div class="section-t">ملفك</div>
    <div class="list">
      ${h.length?h.map((c,i)=>`<div class="item"><span class="n">#${E.ar(c.no||i+1)}</span>
@@ -222,14 +227,16 @@ function askNew(){
 }
 function startCase(seed,opts){
   const lvl=opts.level||level();
-  CASE=E.buildCase(seed,lvl);
-  ST={seed,level:lvl,startedAt:Date.now(),pinned:[],notes:'',state:Object.assign(E.newState(),{seed:seed}),solved:false,answer:null,unlocked:[],daily:!!opts.daily,gone:[],tutorial:!!opts.tutorial,step:0};
+  const rec=recallPick();
+  CASE=E.buildCase(seed,lvl,rec);
+  ST={seed,level:lvl,recall:rec,startedAt:Date.now(),pinned:[],notes:'',state:Object.assign(E.newState(),{seed:seed}),solved:false,answer:null,unlocked:[],daily:!!opts.daily,gone:[],tutorial:!!opts.tutorial,step:0};
+  CASE.cast.forEach(c=>{if(c.startHostility)ST.state.hostility[c.id]=c.startHostility;});
   P.active=ST; save();
   TAB='evidence'; go('case'); SFX.sting();
 }
 function resumeCase(){
   const a=P.active; if(!a)return;
-  CASE=E.buildCase(a.seed,a.level);
+  CASE=E.buildCase(a.seed,a.level,a.recall||null);
   ST=a; if(!ST.state)ST.state=E.newState();
   if(!ST.state.seed||ST.state.seed!==CASE.seed){ST.state=Object.assign(E.newState(),{seed:CASE.seed});ST.pinned=[];ST.unlocked=[];ST.gone=[];}
   if(!ST.unlocked)ST.unlocked=[]; if(!ST.gone)ST.gone=[];
@@ -238,6 +245,23 @@ function resumeCase(){
   TAB='evidence'; go('case');
 }
 function stopTick(){if(TICK){clearInterval(TICK);TICK=null;}}
+
+/* ---------- people who remember ---------- */
+function roster(){P.people=P.people||[];return P.people;}
+function recallPick(){
+  const rp=roster().filter(p=>p.stance==='wronged'||p.stance==='helped');
+  if(rp.length<1)return null;
+  const sorted=rp.slice().sort((a,b)=>(b.n||0)-(a.n||0)+ (Math.random()<.5?1:-1));
+  return sorted.slice(0,2).map(p=>({name:p.name,g:p.g,role:p.role,reg:p.reg,stance:p.stance}));
+}
+function remember(name,g,role,reg,stance){
+  const rp=roster();
+  const hit=rp.find(p=>p.name===name);
+  if(hit){hit.stance=stance;hit.n=(hit.n||0)+1;hit.day=Date.now();hit.role=role||hit.role;}
+  else rp.push({name,g,role,reg,stance,n:1,day:Date.now()});
+  if(rp.length>24)rp.splice(0,rp.length-24);
+  save();
+}
 
 /* ---------- coach & next action ---------- */
 function asked(){return ST.state.log.filter(x=>!x.me).length;}
@@ -275,6 +299,7 @@ function renderCase(){
      <div class="letterhead">مكتب تحقيق خاص · قسم الحوادث · ${CASE.area}</div>
      <h2>${CASE.title}</h2>
      <div class="case-stamp">سرّي — للاستخدام الداخلي</div>
+     ${CASE.cast.some(c=>c.stance)?`<div class="case-note">من اللي في المكان ده واحد يعرفك من قضية قديمة.</div>`:''}
      <div class="case-sub"><span>${CASE.place} — ${CASE.area}</span><span>${CASE.timeLabel}</span><span>${E.ar(CASE.cast.length)} مشتبه</span></div>
      ${ST.cold?`<div class="verdict bad" style="margin:12px 0 0"><b>القضية رجعت</b>الفاعل مشي المرة اللي فاتت، وحصلت حاجة تانية في نفس المكان. الملف ده مفتوح تاني، والمشتبهين اتغيروا.</div>`:''}
      <div class="brief">${CASE.brief}</div>
@@ -359,6 +384,7 @@ function tabPeople(){
       <div class="info">
         <div class="nm">${s.name}</div>
         <div class="rl">${s.role} · ${s.register}</div>
+        ${s.stance?`<div class="hist ${s.stance}">${s.stance==='wronged'?'فاكرك — لسه زعلان منك':'فاكر إنك وقفت معاه'}</div>`:''}
         ${moodBar(h)}
       </div>
       <button class="icon-btn" data-flash="${s.id}">مشهد</button>
@@ -600,6 +626,15 @@ function commitInner(id){
       day:fmtDay(new Date()),returnAt:dayNum()+7,missed:s.name,culprit:CASE.culpritName});
   } else if(P.cold&&P.cold.length){P.cold=P.cold.filter(c=>c.seed!==CASE.seed);}
   if(ST.tutorial)P.tutorialDone=1;
+  try{
+    if(!ok){const w=CASE.cast.find(x=>x.id===id); if(w)remember(w.name,w.g,w.role,w.reg,'wronged');}
+    else{CASE.cast.forEach(c=>{
+      if(c.id===CASE.culprit)return;
+      const h=ST.state.hostility[c.id]||0;
+      const q=ST.state.log.filter(x=>x.charId===c.id&&!x.me).length;
+      if(q>0&&h<=1)remember(c.name,c.g,c.role,c.reg,'helped');
+    });}
+  }catch(e){}
   P.active=null; P.todaySeed=P.todaySeed||tk; save();
   reveal(ok,id);
 }
