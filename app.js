@@ -180,7 +180,7 @@ function renderHome(){
    <div class="list">
      ${h.length?h.map((c,i)=>`<div class="item"><span class="n">#${E.ar(c.no||i+1)}</span>
         <span class="t">${c.title}<div class="s">${c.place} · ${c.day}</div></span>
-        <span class="badge ${c.solved?'ok':'lock'}">${c.solved?'اتحلّت':'مفتوحة'}</span></div>`).join('')
+        <span class="badge ${c.solved?'ok':'lock'}">${c.solved?(c.deep?'اتحلّت بالكامل':'اتحلّت نص'):'مفتوحة'}</span></div>`).join('')
       :`<div class="ghost-note">لسه مفيش ملفات. أول قضية بتبدأ من فوق.</div>`}
    </div>
    <div class="section-t">إعدادات سريعة</div>
@@ -355,6 +355,7 @@ function renderTab(){
   if(TAB==='talk')body.innerHTML=tabTalk();
   if(TAB==='board')body.innerHTML=tabBoard();
   if(TAB==='accuse')body.innerHTML=tabAccuse();
+  if(TAB==='layer2')body.innerHTML=tabLayer2();
 }
 function evVisible(e){return !e.via||ST.unlocked.includes(e.id);}
 function tabEvidence(){
@@ -438,6 +439,21 @@ function tabAccuse(){
       </button>`).join('')}
     <div class="row" style="margin-top:14px"><button class="btn btn-primary" data-a="confirm" style="${pick?'':'opacity:.5'}">اتهمه</button></div>
     <div class="row"><button class="btn btn-ghost" data-a="cancelacc">رجوع للأدلة</button></div>`;
+}
+function tabLayer2(){
+  const L=CASE.layer2, pick=ACCUSE&&ACCUSE.pick;
+  const cands=CASE.cast.filter(c=>L.candidates.indexOf(c.id)>=0);
+  return `<div class="ev" style="border-color:var(--stamp);background:rgba(156,58,44,.06)">
+      <div class="ev-top"><span class="ev-kind">الطبقة التانية</span><span class="ev-title">${L.question}</span></div>
+      <p>${L.lead}</p></div>
+    <div class="section-t">ورق جديد دخل الملف</div>
+    ${L.evidence.map(e=>`<div class="ev"><div class="ev-top"><span class="ev-kind">ورق</span><span class="ev-title">${e.title}</span></div><p>${e.text}</p></div>`).join('')}
+    <div class="section-t">مين اللي وراه؟</div>
+    ${cands.map(c=>`<button class="who ${pick===c.id?'sel':''}" data-acc="${c.id}" style="width:100%;${pick===c.id?'border-color:var(--stamp);background:rgba(156,58,44,.07)':''}">
+        <div class="por"><span>${initial(c.name)}</span></div>
+        <div class="info"><div class="nm">${c.name}</div><div class="rl">${c.role} · ${c.register}</div></div>
+        <span class="badge ${pick===c.id?'ok':''}">${pick===c.id?'مختار':'اختار'}</span></button>`).join('')}
+    <div class="row" style="margin-top:14px"><button class="btn btn-primary" data-a="confirm2" style="${pick?'':'opacity:.5'}">اتهمه</button></div>`;
 }
 function tabBoard(){
   const pins=ST.pinned.map(id=>CASE.evidence.find(e=>e.id===id)).filter(Boolean);
@@ -548,6 +564,7 @@ function wireCase(){
     if(a==='next'){nextAction().run();return;}
     if(a==='help'){helpSheet();return;}
     if(a==='coachgo'){const c=coachStep();if(c){ST.step=Math.min((ST.step||0)+1,4);save();c.go();}return;}
+    if(a==='confirm2'){if(ACCUSE&&ACCUSE.pick){const id=ACCUSE.pick;ACCUSE=null;commitLayer2(id);}else toast('اختار حد الأول');return;}
     if(a==='confirm'){if(ACCUSE&&ACCUSE.pick){const id=ACCUSE.pick;ACCUSE=null;commit(id);}else toast('اختار حد الأول');}
     if(a==='cancelacc'){ACCUSE=null;TAB='evidence';renderCase();}
   };
@@ -614,33 +631,47 @@ function commit(id){
  try{return commitInner(id);}catch(err){toast('خطأ: '+err.message);console.error(err);}
 }
 function commitInner(id){
-  const ok=id===CASE.culprit, s=CASE.cast.find(x=>x.id===id);
+  const ok=id===CASE.culprit;
   ST.solved=ok; ST.answer=id; ST.endedAt=Date.now();
-  P.solved+=ok?1:0;
+  if(!ok){finalize(false);return;}
+  P.solved++;
   const tk=todayKey();
-  if(ok){
-    if(P.lastDay!==tk){P.streak=(P.lastDay===tk-1||P.lastDay===prevDayKey(tk))?P.streak+1:1;P.lastDay=tk;}
+  if(P.lastDay!==tk){P.streak=(P.lastDay===tk-1||P.lastDay===prevDayKey(tk))?P.streak+1:1;P.lastDay=tk;}
+  if(ST.tutorial)P.tutorialDone=1;
+  if(CASE.layer2&&CASE.layer2.evidence&&CASE.layer2.evidence.length){
+    ST.layer2={picked:null,done:false};
+    P.active=ST; save(); reveal(true,id); return;
   }
+  finalize(true);
+}
+function finalize(ok){
+  const s=CASE.cast.find(x=>x.id===ST.answer);
   P.history=P.history||[];
-  P.history.push({seed:CASE.seed,title:CASE.title,place:CASE.place,day:fmtDay(new Date()),solved:ok,no:P.history.length+1});
+  P.history.push({seed:CASE.seed,title:CASE.title,place:CASE.place,day:fmtDay(new Date()),
+    solved:ok,deep:ST.deep===true,no:P.history.length+1});
   if(P.history.length>60)P.history=P.history.slice(-60);
   if(!ok){
     P.cold=P.cold||[];
     P.cold.push({seed:CASE.seed,level:CASE.level,title:CASE.title,place:CASE.place,
-      day:fmtDay(new Date()),returnAt:dayNum()+7,missed:s.name,culprit:CASE.culpritName});
+      day:fmtDay(new Date()),returnAt:dayNum()+7,missed:s?s.name:'',culprit:CASE.culpritName});
   } else if(P.cold&&P.cold.length){P.cold=P.cold.filter(c=>c.seed!==CASE.seed);}
-  if(ST.tutorial)P.tutorialDone=1;
   try{
-    if(!ok){const w=CASE.cast.find(x=>x.id===id); if(w)remember(w.name,w.g,w.role,w.reg,'wronged');}
-    else{CASE.cast.forEach(c=>{
+    if(!ok&&s){remember(s.name,s.g,s.role,s.reg,'wronged');}
+    else if(ok){CASE.cast.forEach(c=>{
       if(c.id===CASE.culprit)return;
       const h=ST.state.hostility[c.id]||0;
       const q=ST.state.log.filter(x=>x.charId===c.id&&!x.me).length;
       if(q>0&&h<=1)remember(c.name,c.g,c.role,c.reg,'helped');
     });}
   }catch(e){}
-  P.active=null; P.todaySeed=P.todaySeed||tk; save();
-  reveal(ok,id);
+  P.active=null; P.todaySeed=P.todaySeed||todayKey(); save();
+  reveal(ok,ST.answer);
+}
+function commitLayer2(id){
+  const L=CASE.layer2, ok=id===L.answer;
+  ST.deep=ok; ST.layer2={picked:id,done:true,ok:ok};
+  finalize(true);
+  reveal2(ok,id);
 }
 function prevDayKey(tk){const y=Math.floor(tk/10000),m=Math.floor(tk/100)%100,d=tk%100;const dt=new Date(y,m-1,d-1);return dt.getFullYear()*10000+(dt.getMonth()+1)*100+dt.getDate();}
 function reveal(ok,pickedId){
@@ -660,7 +691,7 @@ function reveal(ok,pickedId){
       <div><div class="nm">${c.name}</div><div class="rl">${c.role} — هو اللي عملها</div></div>
     </div>
     <div class="row" style="animation:rise .5s ${.6+CASE.chain.length*.45}s forwards;opacity:0">
-      <button class="btn btn-primary" data-x="new">قضية تانية</button>
+      <button class="btn btn-primary" data-x="${ok&&CASE.layer2?'layer2':'new'}">${ok&&CASE.layer2?'القضية لسه مفتوحة — افتح الطبقة التانية':'قضية تانية'}</button>
     </div>
     <div class="row" style="animation:rise .5s ${.75+CASE.chain.length*.45}s forwards;opacity:0">
       <button class="btn btn-ghost" data-x="home">الملفات</button>
@@ -674,6 +705,7 @@ function reveal(ok,pickedId){
     const b=e.target.closest('[data-x]'); if(!b)return;
     const x=b.dataset.x; overlay.innerHTML=''; haptic(10);
     if(x==='new')startCase(Math.floor(Math.random()*1e9),{});
+    if(x==='layer2'){TAB='layer2';ACCUSE={pick:null};renderCase();}
     if(x==='home')go('home');
     if(x==='again')speak(CASE.chain.map(s=>s.text).join('. '),{pitch:.95,rate:.95});
   };
@@ -744,6 +776,29 @@ function showSpot(i){
   box.onclick=e=>{const b=e.target.closest('[data-pin2]');if(!b)return;
     if(ST.pinned.indexOf(b.dataset.pin2)<0){ST.pinned.push(b.dataset.pin2);save();toast('اتثبت في الدفتر');}
     b.textContent='متثبت';};
+}
+
+function reveal2(ok,pickedId){
+  const L=CASE.layer2, inst=CASE.cast.find(x=>x.id===L.answer), w=CASE.cast.find(x=>x.id===pickedId);
+  SFX.sting(); setTimeout(()=>ok?SFX.good():SFX.bad(),700);
+  overlay.innerHTML=`<div class="veil"><div class="stage">
+    <div class="lab">الطبقة التانية</div>
+    <h2>${ok?'كملت الحقيقة.':'اللي وراه لسه طلع.'}</h2>
+    <div class="sub">${CASE.title} · ${CASE.place}</div>
+    ${ok?'':`<div class="verdict bad"><b>اللي ضيّعك</b>${w?w.name:''} مش هو اللي رتّب الحكاية.</div>`}
+    <div class="lab" style="margin-top:16px">اللي كان تحت</div>
+    ${L.chain.map((st,i)=>`<div class="step" style="animation-delay:${.25+i*.45}s"><span class="no">${E.ar(i+1)}</span><p>${st.text}</p></div>`).join('')}
+    <div class="culprit" style="animation-delay:${.3+L.chain.length*.45}s">
+      <div class="por"><span>${initial(inst.name)}</span></div>
+      <div><div class="nm">${inst.name}</div><div class="rl">${inst.role} — اللي كان ورا الحكاية</div></div>
+    </div>
+    <div class="row"><button class="btn btn-primary" data-x="new">قضية تانية</button></div>
+    <div class="row"><button class="btn btn-ghost" data-x="home">الملفات</button></div>
+    <div class="small" style="margin-top:14px">${ok?'الملف ده اتقفل بالكامل.':'الملف اتقفل، بس الحقيقة الكاملة فاتتك.'}</div>
+  </div></div>`;
+  overlay.onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;const x=b.dataset.x;overlay.innerHTML='';haptic(10);
+    if(x==='new')startCase(Math.floor(Math.random()*1e9),{});
+    if(x==='home')go('home');};
 }
 
 /* ---------- boot ---------- */
