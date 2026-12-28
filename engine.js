@@ -186,6 +186,7 @@ function buildCase(seed,level,recall){
 
   buildKnowledge(r,C,flavor);
   buildChain(r,C,flavor,breakEv);
+  C.layer2=buildLayer2(r,C);
   C.title=makeTitle(r,C,flavor);
   C.brief=makeBrief(r,C);
   C.culpritName=culpritC.name;
@@ -362,6 +363,7 @@ function verify(C){
   if(c.k.alibi[2]===c.k.alibi[0])errs.push('culprit story does not shift');
   C.cast.filter(x=>x.id!==C.culprit).forEach(x=>{if(x.k.alibi[1]===x.k.alibi[2])errs.push('innocent shifts '+x.id);});
   if(/\{t\}|\{who\}|\{place\}/.test(JSON.stringify(C.evidence)))errs.push('unfilled placeholder');
+  const v2=verifyLayer2(C); if(!v2.ok)errs.push('layer2: '+v2.errs.join(','));
   return {ok:errs.length===0,errs};
 }
 
@@ -473,6 +475,50 @@ function buildFlash(C,sid){
 }
 
 const IQ={newState,ask,tone,matchTopic};
-root.ENGINE={buildCase,solve,verify,norm,ar,clock,newState,ask,tone,matchTopic,REG,buildFlash};
+
+/* ---------- the second layer: who was behind it ---------- */
+function buildLayer2(r,C){
+  const innocents=C.cast.filter(x=>x.id!==C.culprit);
+  const culprit=C.cast.find(x=>x.id===C.culprit);
+  const inst=innocents[r.int(0,innocents.length-1)];
+  const kind=r.chance(.5)?'instigator':'staged';
+  const channel=r.pick(['مكالمة','رسالة واتساب','رسالة صوتية']);
+  const mins=r.int(8,25);
+  const evs=[];
+  const mk=(o)=>{evs.push(Object.assign({id:'L'+(evs.length+1)},o));return evs[evs.length-1];};
+  if(kind==='instigator'){
+    mk({title:'سجل اتصالات',text:'سجل موبايل '+culprit.name+' فيه '+channel+' مع '+inst.name+' قبل الحادثة بـ'+ar(mins)+' دقيقة، مدتها أربع دقايق، ومفيش بينهم أي كلام في السجل قبل كده.'});
+    mk({title:'مين كان عارف',text:'موعد استلام الإيراد مكانش مكتوب في أي ورقة ظاهرة. اللي كان عارفه: '+C.complainant+' و'+inst.name+' بس — لأن '+inst.name+' هو اللي بيقفل الخزنة يوم '+r.pick(['الخميس','الجمعة','السبت'])+'.'});
+  } else {
+    mk({title:'اللي ضاع أصلاً',text:'الورق اللي في الخزنة بيقول إن اللي اتكتب في المحضر مش هو اللي ضاع. اللي ضاع كان '+r.pick(['مبلغ أكبر بكتير','حاجة تانية خالص: أوراق مش فلوس'])+'، والحكاية مش سرقة عادية.'});
+    mk({title:'اللي رتّب الحكاية',text:inst.name+' هو اللي كتب المحضر بخط إيده، وهو الوحيد اللي كان قاعد مع '+C.complainant+' قبل البلاغ بنص ساعة، والورق فيه تصحيح بخطه على الرقم.'});
+  }
+  const chain=[
+    {text:'اللي بانت خلصت: '+culprit.name+' هو اللي مدّ إيده.'},
+    {text:evs[0].text},
+    {text:evs[1].text},
+    {text:'يعني اللي مسكته مش لوحده — اللي وراه '+inst.name+'.'}
+  ];
+  return {kind,answer:inst.id,candidates:innocents.map(x=>x.id),evidence:evs,chain,
+    question:kind==='instigator'?'مين اللي حرّضه؟':'مين اللي رتّب الحكاية؟',
+    lead:kind==='instigator'
+      ?'اللي مسكته مدّ إيده، بس حد عرّفه إمتى وإزاي. القضية لسه مفتوحة على اللي وراه.'
+      :'اللي مسكته عمل الحاجة، بس اللي ضاع مش زي ما اتكتب في المحضر. في حد رتّب الحكاية من الأول.'};
+}
+function verifyLayer2(C){
+  const errs=[];
+  if(!C.layer2)return {ok:false,errs:['no layer2']};
+  const named=new Set();
+  C.layer2.evidence.forEach(e=>{
+    C.cast.forEach(c=>{if(c.id!==C.culprit&&e.text.includes(c.name))named.add(c.id);});
+    if(!e.title||!e.text)errs.push('empty layer2 evidence');
+  });
+  if(named.size!==1)errs.push('layer2 names '+named.size+' innocents');
+  else if([...named][0]!==C.layer2.answer)errs.push('layer2 answer mismatch');
+  if(C.layer2.answer===C.culprit)errs.push('layer2 answer is the culprit');
+  return {ok:errs.length===0,errs};
+}
+
+root.ENGINE={buildCase,solve,verify,verifyLayer2,norm,ar,clock,newState,ask,tone,matchTopic,REG,buildFlash};
 if(typeof module!=='undefined')module.exports=root.ENGINE;
 })(typeof globalThis!=='undefined'?globalThis:this);
