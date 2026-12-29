@@ -95,7 +95,12 @@ function buildCase(seed,level,recall){
       used[c.name]=1;
     });
   })();
-  const culprit=cast[r.int(0,cast.length-1)].id;
+  /* a returning face who was wrongly accused can, rarely, be the one who arranged it */
+  const turnRec=(recall||[]).find(p=>p.turn);
+  let turnId=null;
+  if(turnRec){const hit=cast.find(c=>c.name===turnRec.name);if(hit)turnId=hit.id;}
+  let culprit=cast[r.int(0,cast.length-1)].id;
+  if(turnId&&culprit===turnId){const others=cast.filter(c=>c.id!==turnId);culprit=others[r.int(0,others.length-1)].id;}
   const h=r.int(10,20), m=r.pick([5,10,15,20,25,30,35,40,45,50,55]);
   const t0=clock(h,m), t1=clock(h,m+18);
   const flavors=['record','trace','witness','missing','timeline','motive'];
@@ -103,7 +108,7 @@ function buildCase(seed,level,recall){
   const C={seed,level,flavor,sceneId:scene.id,area,place:scene.label,crime:scene.crime,
     item:scene.item,loss:scene.loss,complainant:scene.roles[0],cast,culprit,
     timeLabel:t0,windowEnd:t1,evidence:[],chain:[],verdicts:{},facts:{},
-    title:'',brief:'',question:'مين اللي عمل كده؟',
+    title:'',brief:'',question:'مين اللي عمل كده؟',turnId,
     clockSec:level<=1?1500:level===2?1200:level===3?1020:900};
   const ev=o=>{C.evidence.push(Object.assign({id:'e'+(C.evidence.length+1),decaySec:null,critical:true,via:null},o));return C.evidence[C.evidence.length-1];};
 
@@ -480,8 +485,9 @@ const IQ={newState,ask,tone,matchTopic};
 function buildLayer2(r,C){
   const innocents=C.cast.filter(x=>x.id!==C.culprit);
   const culprit=C.cast.find(x=>x.id===C.culprit);
-  const inst=innocents[r.int(0,innocents.length-1)];
-  const kind=r.chance(.5)?'instigator':'staged';
+  const turn=innocents.find(x=>x.id===C.turnId)||null;
+  const inst=turn||innocents[r.int(0,innocents.length-1)];
+  const kind=r.pick(['instigator','staged','cover']);
   const channel=r.pick(['مكالمة','رسالة واتساب','رسالة صوتية']);
   const mins=r.int(8,25);
   const evs=[];
@@ -489,21 +495,31 @@ function buildLayer2(r,C){
   if(kind==='instigator'){
     mk({title:'سجل اتصالات',text:'سجل موبايل '+culprit.name+' فيه '+channel+' مع '+inst.name+' قبل الحادثة بـ'+ar(mins)+' دقيقة، مدتها أربع دقايق، ومفيش بينهم أي كلام في السجل قبل كده.'});
     mk({title:'مين كان عارف',text:'موعد استلام الإيراد مكانش مكتوب في أي ورقة ظاهرة. اللي كان عارفه: '+C.complainant+' و'+inst.name+' بس — لأن '+inst.name+' '+vf(inst,'هو اللي بيقفل','هي اللي بتقفل')+' الخزنة يوم '+r.pick(['الخميس','الجمعة','السبت'])+'.'});
-  } else {
+  } else if(kind==='staged'){
     mk({title:'اللي ضاع أصلاً',text:'الورق اللي في الخزنة بيقول إن اللي اتكتب في المحضر مش هو اللي ضاع. اللي ضاع كان '+r.pick(['مبلغ أكبر بكتير','حاجة تانية خالص: أوراق مش فلوس'])+'، والحكاية مش سرقة عادية.'});
     mk({title:'اللي رتّب الحكاية',text:inst.name+' '+vf(inst,'هو اللي كتب','هي اللي كتبت')+' المحضر بخط '+vf(inst,'إيده','إيديها')+'، و'+vf(inst,'هو الوحيد','هي الوحيدة')+' اللي '+vf(inst,'كان قاعد','كانت قاعدة')+' مع '+C.complainant+' قبل البلاغ بنص ساعة، والورق فيه تصحيح بخط '+vf(inst,'إيده','إيديها')+' على الرقم.'});
+  } else {
+    mk({title:'البلاغ مش متطابق',text:'المحضر مكتوب إنها سرقة، بس مفيش كسر في الباب ولا بعثرة في المكان، والحاجة اللي ضاعت هي الوحيدة اللي اتلمست. اللي دخل كان عارف هو رايح فين، ومتأخرش. والبلاغ نفسه اتكتب بعد الحادثة بساعة كاملة.'});
+    mk({title:'اللي كان قبل الحادثة',text:'في ورق الخزنة حاجة أقدم من البلاغ: قبل الحادثة بيومين، '+inst.name+' '+vf(inst,'وقّع','وقّعت')+' على إقرار إن اللي ضاع موجود وفي مكانه، والفاتورة اللي تحت الإقرار بتقول إنه اتصرف قبل التاريخ ده بأسبوع. يعني اللي ضاع كان مش موجود أصلاً — والبلاغ اتكتب عشان يفسّر غيابه.'});
   }
   const chain=[
     {text:'اللي بانت خلصت: '+culprit.name+' هو اللي مدّ إيده.'},
     {text:evs[0].text},
     {text:evs[1].text},
-    {text:'يعني اللي مسكته مش لوحده — اللي وراه '+inst.name+'.'}
+    {text:kind==='cover'
+      ? 'يعني السرقة حقيقية، بس البلاغ نفسه جريمة تانية: حد كان عايز غياب الحاجة يبان سرقة، والسرقة جت في وقته.'
+      : 'يعني اللي مسكته مش لوحده — اللي وراه '+inst.name+'.'}
   ];
-  return {kind,answer:inst.id,candidates:innocents.map(x=>x.id),evidence:evs,chain,
-    question:kind==='instigator'?'مين اللي حرّضه؟':'مين اللي رتّب الحكاية؟',
+  const why=turn?(turn.stance==='helped'
+    ? turn.name+' مكانش عايز يخون اللي وقف معاه، بس كان عليه هو شخصيًا حاجة في الورق، ولما حسّ إنها هتبان سبق الكل ولفّق الحكاية عشان يبقى هو أول واحد قال «أنا قلت لكم». مش شر من غير سبب — خوف إنه يبان هو المتهم.'
+    : turn.name+' اتقفل عليه ملف قبل كده وهو مكانش عملها، ومحدش رجّعله اسمه ولا اعتذرله. المرة دي قرر إنه مش هيستنى عدل من حد، فرتّب الحكاية من الأول عشان يبان هو أول واحد عرف — وجوّه، ده كان انتقامه الوحيد من اللي سابوه.'):null;
+  return {kind,answer:inst.id,candidates:innocents.map(x=>x.id),evidence:evs,chain,why,
+    question:kind==='instigator'?'مين اللي حرّضه؟':kind==='staged'?'مين اللي رتّب الحكاية؟':'مين اللي البلاغ بيغطي عليه؟',
     lead:kind==='instigator'
       ?'اللي مسكته مدّ إيده، بس حد عرّفه إمتى وإزاي. القضية لسه مفتوحة على اللي وراه.'
-      :'اللي مسكته عمل الحاجة، بس اللي ضاع مش زي ما اتكتب في المحضر. في حد رتّب الحكاية من الأول.'};
+      :kind==='staged'
+      ?'اللي مسكته عمل الحاجة، بس اللي ضاع مش زي ما اتكتب في المحضر. في حد رتّب الحكاية من الأول.'
+      :'اللي مسكته سرق فعلاً. بس البلاغ اللي في إيدك مش عن السرقة — هو عن حاجة تانية حصلت قبلها، والسرقة جت تغطيها.'};
 }
 function verifyLayer2(C){
   const errs=[];
@@ -516,6 +532,12 @@ function verifyLayer2(C){
   if(named.size!==1)errs.push('layer2 names '+named.size+' innocents');
   else if([...named][0]!==C.layer2.answer)errs.push('layer2 answer mismatch');
   if(C.layer2.answer===C.culprit)errs.push('layer2 answer is the culprit');
+  if(C.turnId){
+    if(C.turnId===C.culprit)errs.push('turn person is the culprit');
+    if(C.layer2.answer!==C.turnId)errs.push('turn person not the layer2 answer');
+    if(!C.layer2.why)errs.push('turn person without a reason');
+  }
+  if(!['instigator','staged','cover'].includes(C.layer2.kind))errs.push('bad layer2 kind');
   return {ok:errs.length===0,errs};
 }
 
