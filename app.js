@@ -11,7 +11,7 @@ function load(){
   try{const raw=localStorage.getItem(KEY);if(raw){const o=JSON.parse(raw);return Object.assign(def(),o,{settings:Object.assign(def().settings,o.settings||{})});}}catch(e){}
   return def();
 }
-function def(){return {v:1,solved:0,streak:0,lastDay:'',todaySeed:0,active:null,history:[],notes:{},settings:{sound:true,voice:true,voiceNote:''}};}
+function def(){return {v:1,solved:0,streak:0,lastDay:'',todaySeed:0,active:null,history:[],notes:{},fees:0,rep:50,sinceTurn:0,turnAt:0,settings:{sound:true,voice:true,voiceNote:''}};}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(P));}catch(e){}}
 const todayKey=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();};
 const dayNum=()=>Math.floor(Date.now()/86400000);
@@ -136,6 +136,8 @@ function go(screen){
 
 /* ---------- home ---------- */
 const level=()=>Math.min(6,1+Math.floor(P.solved/2));
+const feeOf=lv=>250+Math.max(1,Math.min(6,lv||1))*100;
+const DEEP_BONUS=150;
 function fmtDay(d){const m=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];return E.ar(d.getDate())+' '+m[d.getMonth()];}
 function renderHome(){
   stopTick();
@@ -157,6 +159,7 @@ function renderHome(){
        <span>مستوى ${E.ar(level())}</span>
        <span>${E.ar(P.solved)} قضية اتحلّت</span>
      </div>
+     <div class="ledger"><span>أتعابك <b>${E.ar(P.fees||0)} ج</b></span><span>سمعتك <b>${E.ar(P.rep)}</b></span></div>
      ${active?`<button class="btn btn-primary" data-a="resume">كمّل القضية المفتوحة</button>`
               :`<button class="btn btn-primary" data-a="daily">افتح الملف</button>`}
      <div class="row" style="flex-direction:column">
@@ -180,7 +183,7 @@ function renderHome(){
    <div class="list">
      ${h.length?h.map((c,i)=>`<div class="item"><span class="n">#${E.ar(c.no||i+1)}</span>
         <span class="t">${c.title}<div class="s">${c.place} · ${c.day}</div></span>
-        <span class="badge ${c.solved?'ok':'lock'}">${c.solved?(c.deep?'اتحلّت بالكامل':'اتحلّت نص'):'مفتوحة'}</span></div>`).join('')
+        <span class="badge ${c.solved?'ok':'lock'}">${c.solved?(c.deep?'اتحلّت بالكامل':'اتحلّت نص'):c.refused?'رفضتها':'مفتوحة'}</span></div>`).join('')
       :`<div class="ghost-note">لسه مفيش ملفات. أول قضية بتبدأ من فوق.</div>`}
    </div>
    <div class="section-t">إعدادات سريعة</div>
@@ -252,7 +255,15 @@ function recallPick(){
   const rp=roster().filter(p=>p.stance==='wronged'||p.stance==='helped');
   if(rp.length<1)return null;
   const sorted=rp.slice().sort((a,b)=>(b.n||0)-(a.n||0)+ (Math.random()<.5?1:-1));
-  return sorted.slice(0,2).map(p=>({name:p.name,g:p.g,role:p.role,reg:p.reg,stance:p.stance}));
+  const picked=sorted.slice(0,2).map(p=>({name:p.name,g:p.g,role:p.role,reg:p.reg,stance:p.stance}));
+  /* نادرًا (مرة كل ٦–٨ قضايا): اللي عرفته من ملف قديم هو اللي رتّب الحكاية */
+  P.sinceTurn=(P.sinceTurn||0)+1;
+  if(!P.turnAt)P.turnAt=6+Math.floor(Math.random()*3);
+  if(P.sinceTurn>=P.turnAt){
+    const w=picked.find(p=>p.stance==='wronged');
+    if(w){w.turn=true;P.sinceTurn=0;P.turnAt=6+Math.floor(Math.random()*3);save();}
+  }
+  return picked;
 }
 function remember(name,g,role,reg,stance){
   const rp=roster();
@@ -307,9 +318,11 @@ function renderCase(){
      <div class="case-sub"><span>${CASE.place} — ${CASE.area}</span><span>${CASE.timeLabel}</span><span>${E.ar(CASE.cast.length)} مشتبه</span></div>
      ${ST.cold?`<div class="verdict bad" style="margin:12px 0 0"><b>القضية رجعت</b>الفاعل مشي المرة اللي فاتت، وحصلت حاجة تانية في نفس المكان. الملف ده مفتوح تاني، والمشتبهين اتغيروا.</div>`:''}
      <div class="brief">${CASE.brief}</div>
+     <div class="ledger"><span>أتعاب الملف <b>${E.ar(feeOf(CASE.level))} ج</b></span><span>سمعتك <b>${E.ar(P.rep)}</b></span></div>
      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px">
        <div class="clock ${cls}" id="clock">${t}</div>
-       <button class="icon-btn" data-a="listen-brief">اسمع القضية</button>
+       <div style="display:flex;gap:8px"><button class="icon-btn" data-a="listen-brief">اسمع القضية</button>
+       <button class="icon-btn" data-a="refuse">ارفض الملف</button></div>
      </div>
    </div>
    ${(function(){const c=coachStep();return c?`<div class="coach"><div class="ct">${c.t}</div><button class="btn btn-primary btn-sm" data-a="coachgo">${c.b}</button></div>`:'';})()}
@@ -557,6 +570,7 @@ function wireCase(){
     const a=b.dataset.a; haptic(10);
     if(a==='home'){save();go('home');}
     if(a==='listen-brief'){speak(CASE.brief,{pitch:.92,rate:.97});}
+    if(a==='refuse'){askRefuse();return;}
     if(a==='send'){const inp=$('#q');if(inp&&inp.value.trim())sendQ(inp.value.trim());}
     if(a==='accuse'){ACCUSE={pick:null};TAB='accuse';renderCase();}
     if(a==='hint'){hint();}
@@ -650,6 +664,8 @@ function finalize(ok){
   P.history.push({seed:CASE.seed,title:CASE.title,place:CASE.place,day:fmtDay(new Date()),
     solved:ok,deep:ST.deep===true,no:P.history.length+1});
   if(P.history.length>60)P.history=P.history.slice(-60);
+  if(ok){P.fees=(P.fees||0)+feeOf(CASE.level)+(ST.deep?DEEP_BONUS:0);P.rep=Math.min(100,(P.rep||50)+3+(ST.deep?2:0));}
+  else{P.rep=Math.max(0,(P.rep||50)-1);}
   if(!ok){
     P.cold=P.cold||[];
     P.cold.push({seed:CASE.seed,level:CASE.level,title:CASE.title,place:CASE.place,
@@ -672,6 +688,36 @@ function commitLayer2(id){
   ST.deep=ok; ST.layer2={picked:id,done:true,ok:ok};
   finalize(true);
   reveal2(ok,id);
+}
+function askRefuse(){
+  overlay.innerHTML=`<div class="sheet"><div class="box">
+      <h3>ترفض الملف؟</h3>
+      <p class="small">لو رفضت، الملف بيرجع للمكتب ومفيش أتعاب. سمعتك بتنقص ${E.ar(3)}، والملف مش هيرجعلك تاني.</p>
+      <div class="row"><button class="btn btn-primary" data-s="yes">ارفض الملف</button></div>
+      <div class="row"><button class="btn btn-ghost" data-s="no">خلاص، هفتحه</button></div>
+    </div></div>`;
+  overlay.onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;overlay.innerHTML='';
+    if(b.dataset.s==='yes')refuseCase();};
+}
+function refuseCase(){
+  stopTick(); ST.refused=true; ST.endedAt=Date.now();
+  P.rep=Math.max(0,(P.rep||50)-3);
+  P.history=P.history||[];
+  P.history.push({seed:CASE.seed,title:CASE.title,place:CASE.place,day:fmtDay(new Date()),
+    solved:false,refused:true,no:P.history.length+1});
+  if(P.history.length>60)P.history=P.history.slice(-60);
+  P.active=null; save(); SFX.bad();
+  overlay.innerHTML=`<div class="veil"><div class="stage">
+    <div class="lab">الملف رجع</div>
+    <h2>رفضت الملف.</h2>
+    <div class="sub">${CASE.title} · ${CASE.place}</div>
+    <div class="verdict bad"><b>اللي اتحسب</b>مفيش أتعاب. سمعتك نقصت ${E.ar(3)} وبقت ${E.ar(P.rep)}. مفيش حاجة تانية، والملف مش هيرجعلك.</div>
+    <div class="row"><button class="btn btn-primary" data-x="new">قضية تانية</button></div>
+    <div class="row"><button class="btn btn-ghost" data-x="home">الملفات</button></div>
+  </div></div>`;
+  overlay.onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;const x=b.dataset.x;overlay.innerHTML='';haptic(10);
+    if(x==='new')startCase(Math.floor(Math.random()*1e9),{});
+    if(x==='home')go('home');};
 }
 function prevDayKey(tk){const y=Math.floor(tk/10000),m=Math.floor(tk/100)%100,d=tk%100;const dt=new Date(y,m-1,d-1);return dt.getFullYear()*10000+(dt.getMonth()+1)*100+dt.getDate();}
 function reveal(ok,pickedId){
@@ -786,6 +832,7 @@ function reveal2(ok,pickedId){
     <h2>${ok?'كملت الحقيقة.':'اللي وراه لسه طلع.'}</h2>
     <div class="sub">${CASE.title} · ${CASE.place}</div>
     ${ok?'':`<div class="verdict bad"><b>اللي ضيّعك</b>${w?w.name:''} مش هو اللي رتّب الحكاية.</div>`}
+    ${L.why?`<div class="ev" style="margin-top:12px"><div class="ev-top"><span class="ev-kind">ليه</span><span class="ev-title">السبب اللي في الملف</span></div><p>${L.why}</p></div>`:''}
     <div class="lab" style="margin-top:16px">اللي كان تحت</div>
     ${L.chain.map((st,i)=>`<div class="step" style="animation-delay:${.25+i*.45}s"><span class="no">${E.ar(i+1)}</span><p>${st.text}</p></div>`).join('')}
     <div class="culprit" style="animation-delay:${.3+L.chain.length*.45}s">
@@ -794,7 +841,7 @@ function reveal2(ok,pickedId){
     </div>
     <div class="row"><button class="btn btn-primary" data-x="new">قضية تانية</button></div>
     <div class="row"><button class="btn btn-ghost" data-x="home">الملفات</button></div>
-    <div class="small" style="margin-top:14px">${ok?'الملف ده اتقفل بالكامل.':'الملف اتقفل، بس الحقيقة الكاملة فاتتك.'}</div>
+    <div class="small" style="margin-top:14px">${ok?`الملف ده اتقفل بالكامل. أتعابك زادت ${E.ar(feeOf(CASE.level)+DEEP_BONUS)} ج — الإجمالي ${E.ar(P.fees||0)} ج.`:'الملف اتقفل، بس الحقيقة الكاملة فاتتك.'}</div>
   </div></div>`;
   overlay.onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;const x=b.dataset.x;overlay.innerHTML='';haptic(10);
     if(x==='new')startCase(Math.floor(Math.random()*1e9),{});
