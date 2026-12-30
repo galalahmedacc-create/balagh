@@ -190,6 +190,7 @@ function renderHome(){
    <div class="list">
      <div class="item"><span class="t">صوت المكان والمؤثرات</span><button class="icon-btn ${P.settings.sound?'on':''}" data-a="snd">${P.settings.sound?'شغال':'مقفول'}</button></div>
      <div class="item"><span class="t">الشهود بيتكلموا بصوت</span><button class="icon-btn ${P.settings.voice?'on':''}" data-a="vox">${P.settings.voice?'شغال':'مقفول'}</button></div>
+     <div class="item"><span class="t">التوتوريال<div class="s">قضية تعليمية خطوة بخطوة</div></span><button class="icon-btn" data-a="tut">ابدأ من الأول</button></div>
    </div>
    <div class="small" style="margin:12px 2px 0">${P.settings.voiceNote||'الصوت بيتظبط حسب اللي على جهازك.'}</div>
   `;
@@ -276,16 +277,46 @@ function remember(name,g,role,reg,stance){
 
 /* ---------- coach & next action ---------- */
 function asked(){return ST.state.log.filter(x=>!x.me).length;}
+function tutSteps(){
+  const c=CASE.cast.find(x=>x.id===CASE.culprit);
+  const askedOf=id=>ST.state.log.filter(x=>x.charId===id&&!x.me).length;
+  return [
+    {done:()=>ST.pinned.length>0||asked()>0,
+     t:'ده ملف القضية. اقرا البلاغ الأول: إيه اللي ضاع، والساعة كام. الحل مش هنا — الحل في الورق اللي تحت.',
+     why:'البلاغ بيقول الحادثة حصلت إمتى، وكل كلام بعد كده هتقيسه بالساعة دي.',
+     b:'فهمت، وريني الأدلة', go:()=>{TAB='evidence';renderCase();}},
+    {done:()=>ST.pinned.length>0,
+     t:'دي الأدلة. واحدة منهم بتحط حد في المكان في نفس الدقيقة. اضغط «ثبّت» على اللي بتحس إنها بتقفل حاجة.',
+     why:'الدليل اللي بيثبت إن حد كان جوه المكان وقت الحادثة هو اللي بيقفل القضية، مش الإحساس.',
+     b:'روح للأدلة', go:()=>{TAB='evidence';renderCase();}},
+    {done:()=>asked()>0,
+     t:'دلوقتي اسأل. افتح «المشتبهين»، اختار واحد، واسأله سؤال محدد: «فين كنت الساعة دي؟»',
+     why:'الورق بيقول الحاجة، والكلام بيقول مين. الاتنين لازم يتقابلوا.',
+     b:'افتح المشتبهين', go:()=>{TAB='people';renderCase();}},
+    {done:()=>askedOf(CASE.culprit)>=2,
+     t:'اسأل '+c.name.split(' ')[0]+' نفس السؤال تاني. لو روايته اتغيرت، يبقى لقيته.',
+     why:'البريء روايته ثابتة وفي ورقة بتسندها. اللي عمل الحاجة بيعدّل كلامه لما يتضغط.',
+     b:'اسأله تاني', go:()=>{ST.talk=CASE.culprit;TAB='talk';renderCase();}},
+    {done:()=>!!ST.solved||!!ST.layer2,
+     t:'خلاص، إنت عارف مين. اضغط «اتهم حد» واختار '+c.name+'.',
+     why:'الإدانة آخر خطوة، وبعدها بتشوف السلسلة كلها.',
+     b:'اتهمه', go:()=>{ACCUSE={pick:null};TAB='accuse';renderCase();}},
+    {done:()=>ST.deep===true||!!(ST.layer2&&ST.layer2.done),
+     t:'الملف مش مقفول. اللي مسكته عمل الحاجة، بس في حد وراه. افتح «الطبقة التانية»، اقرا الورق الجديد، واتهم اللي رتّب الحكاية.',
+     why:'القضية بتتقفل بالكامل لما تمسك الاتنين: اللي مدّ إيده، واللي رتّب من وراه.',
+     b:'افتح الطبقة التانية', go:()=>{TAB='layer2';ACCUSE={pick:null};renderCase();}}
+  ];
+}
 function coachStep(){
   if(!ST.tutorial)return null;
-  const s0=CASE.cast[0], steps=[
-    {t:'ده بلاغ. اقراه مرة واحدة: إيه اللي ضاع، والساعة كام. مش محتاج تفهم كل حاجة دلوقتي.',b:'تمام',go:()=>{TAB='people';renderCase();}},
-    {t:'دوس على '+s0.name.split(' ')[0]+' واسأله سؤال واحد بس: فين كان الساعة دي.',b:'اسأله',go:()=>{ST.talk=s0.id;TAB='talk';renderCase();setTimeout(()=>sendQ('فين كنت الساعة دي؟'),120);}},
-    {t:'بص على رده. لو روايته اتغيرت، يبقى لقيته. اسأله نفس السؤال تاني.',b:'اسأله تاني',go:()=>sendQ('فين كنت الساعة دي؟')},
-    {t:'روح للأدلة. فيه دليل بيحط حد في المكان في نفس الدقيقة — ثبّته.',b:'وريني الأدلة',go:()=>{TAB='evidence';renderCase();}},
-    {t:'خلاص، إنت عارف. اتهمه.',b:'اتهمه',go:()=>{ACCUSE={pick:null};TAB='accuse';renderCase();}}
-  ];
-  return steps[Math.min(ST.step||0,steps.length-1)];
+  const steps=tutSteps();
+  const idx=steps.findIndex(s=>!s.done());
+  if(idx<0)return {done:true,n:steps.length,total:steps.length,
+    t:'خلصت الدرس. من هنا القضايا بتبدأ من غير ما حد يمسك بإيدك.',
+    why:'نفس الخطوات الستة في كل ملف — الورق، الدليل، الكلام، الإدانة، والطبقة اللي تحت.',
+    b:'قضية جديدة', go:()=>{P.tutorialDone=1;save();startCase(Math.floor(Math.random()*1e9),{});}};
+  const s=steps[idx];
+  return Object.assign({},s,{n:idx+1,total:steps.length});
 }
 function refreshBottom(){
   const na=nextAction();
@@ -325,7 +356,11 @@ function renderCase(){
        <button class="icon-btn" data-a="refuse">ارفض الملف</button></div>
      </div>
    </div>
-   ${(function(){const c=coachStep();return c?`<div class="coach"><div class="ct">${c.t}</div><button class="btn btn-primary btn-sm" data-a="coachgo">${c.b}</button></div>`:'';})()}
+   ${(function(){const c=coachStep();return c?`<div class="coach">
+      <div class="cl">توجيه ${E.ar(Math.min(c.n,c.total))} من ${E.ar(c.total)}${c.done?' — خلص':''}</div>
+      <div class="ct">${c.t}</div>
+      <div class="cw">ليه: ${c.why}</div>
+      <button class="btn btn-primary btn-sm" data-a="coachgo">${c.b}</button></div>`:'';})()}
    <div class="tabs">
      ${[['evidence','الأدلة'],['people','المشتبهين'],['talk','الاستجواب'],['board','الدفتر']].map(([id,lb])=>{
         const n=id==='talk'?ST.state.log.filter(x=>!x.me).length:0;
@@ -361,8 +396,10 @@ function startTick(){
   },1000);
 }
 let ACCUSE=null;
+let LASTTAB=null;
 function renderTab(){
   const body=$('#tabbody'); if(!body)return;
+  if(LASTTAB!==TAB){body.classList.remove('fade');void body.offsetWidth;body.classList.add('fade');LASTTAB=TAB;}
   if(TAB==='evidence')body.innerHTML=tabEvidence();
   if(TAB==='people')body.innerHTML=tabPeople();
   if(TAB==='talk')body.innerHTML=tabTalk();
@@ -577,7 +614,7 @@ function wireCase(){
     if(a==='partner'){partnerPanel();}
     if(a==='next'){nextAction().run();return;}
     if(a==='help'){helpSheet();return;}
-    if(a==='coachgo'){const c=coachStep();if(c){ST.step=Math.min((ST.step||0)+1,4);save();c.go();}return;}
+    if(a==='coachgo'){const c=coachStep();if(c)c.go();return;}
     if(a==='confirm2'){if(ACCUSE&&ACCUSE.pick){const id=ACCUSE.pick;ACCUSE=null;commitLayer2(id);}else toast('اختار حد الأول');return;}
     if(a==='confirm'){if(ACCUSE&&ACCUSE.pick){const id=ACCUSE.pick;ACCUSE=null;commit(id);}else toast('اختار حد الأول');}
     if(a==='cancelacc'){ACCUSE=null;TAB='evidence';renderCase();}
@@ -599,6 +636,7 @@ function sendQ(q){
   if(last&&!last.me)last.i=ST.state.log.length-1;
   if(res.unlock&&ST.unlocked.indexOf(res.unlock)<0){ST.unlocked.push(res.unlock);toast('دليل جديد دخل الملف');SFX.pin();haptic(18);}
   P.active=ST;save();renderTab();refreshBottom();
+  if(ST.tutorial)renderCase();
   const chat=$('#chat'); if(chat)chat.scrollIntoView({block:'end'});
   speak(res.text,s.voice);
   if(res.shift){toast('الرواية اتغيرت — بص على المقارنة');}
@@ -648,7 +686,7 @@ function commitInner(id){
   const ok=id===CASE.culprit;
   ST.solved=ok; ST.answer=id; ST.endedAt=Date.now();
   if(!ok){finalize(false);return;}
-  P.solved++;
+  if(!ST.tutorial)P.solved++;
   const tk=todayKey();
   if(P.lastDay!==tk){P.streak=(P.lastDay===tk-1||P.lastDay===prevDayKey(tk))?P.streak+1:1;P.lastDay=tk;}
   if(ST.tutorial)P.tutorialDone=1;
@@ -660,6 +698,7 @@ function commitInner(id){
 }
 function finalize(ok){
   const s=CASE.cast.find(x=>x.id===ST.answer);
+  if(ST.tutorial){P.active=null;save();reveal(ok,ST.answer);return;}
   P.history=P.history||[];
   P.history.push({seed:CASE.seed,title:CASE.title,place:CASE.place,day:fmtDay(new Date()),
     solved:ok,deep:ST.deep===true,no:P.history.length+1});
@@ -841,6 +880,7 @@ function reveal2(ok,pickedId){
     </div>
     <div class="row"><button class="btn btn-primary" data-x="new">قضية تانية</button></div>
     <div class="row"><button class="btn btn-ghost" data-x="home">الملفات</button></div>
+    ${ST.tutorial?`<div class="ev" style="margin-top:12px"><div class="ev-top"><span class="ev-kind">آخر الدرس</span><span class="ev-title">خلصت التوتوريال</span></div><p>دي كانت قضية تعليمية — من هنا القضايا بتبدأ من غير مساعدة، والملفات اللي بتحلها بتتحسب في ملفك.</p></div>`:''}
     <div class="small" style="margin-top:14px">${ok?`الملف ده اتقفل بالكامل. أتعابك زادت ${E.ar(feeOf(CASE.level)+DEEP_BONUS)} ج — الإجمالي ${E.ar(P.fees||0)} ج.`:'الملف اتقفل، بس الحقيقة الكاملة فاتتك.'}</div>
   </div></div>`;
   overlay.onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;const x=b.dataset.x;overlay.innerHTML='';haptic(10);
