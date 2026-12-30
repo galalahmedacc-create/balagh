@@ -446,6 +446,32 @@ function ask(C,charId,q,state){
   return out;
 }
 
+/* ---------- contradictions: a statement set against a document ---------- */
+function compare(C,entry,evId){
+  const e=C.evidence.find(x=>x.id===evId);
+  if(!entry||!e)return {verdict:'none',text:'محتاج جملة وورقة.'};
+  const s=C.cast.find(x=>x.id===entry.charId)||{name:'حد',g:'m'};
+  if(entry.topic!=='alibi')return {verdict:'off',text:'الجملة دي مش عن مكانه في الوقت. قارن كلامه عن الساعة.'};
+  if(e.about!==entry.charId)return {verdict:'unrelated',text:'الورقة دي مش عن '+s.name+'. مفيش حاجة تتقارن.'};
+  if(e.atScene===true&&e.refutes)return {verdict:'contradiction',
+    text:'كلامه: «'+entry.text+'» — والورقة: «'+e.text+'» الاتنين مش ممكن يكونوا صح في نفس الوقت. الورقة بتحطه جوه المكان في الدقيقة اللي هو بيقول إنه كان بعيد عنها.'};
+  if(e.atScene===false)return {verdict:'consistent',
+    text:'كلامه متساند: «'+e.text+'» — الورقة دي بتأكد إنه كان بعيد عن المكان في نفس الوقت.'};
+  return {verdict:'related',text:'الورقة دي عن '+s.name+'، بس مش بتقول هو كان فين. مفيش تناقض ولا تأكيد.'};
+}
+function confront(C,charId,state){
+  state=state||newState();
+  const s=C.cast.find(x=>x.id===charId), isC=charId===C.culprit;
+  let text;
+  if(isC){
+    text='استنى… مين قالك إني كنت جوه؟ … خلاص. أنا كنت هناك. بس أنا مش اللي خدت حاجة — أنا دخلت ولقيت المكان مفتوح، وخرجت.';
+    state.hostility[charId]=(state.hostility[charId]||0)+1;
+  } else {
+    text=vf(s,'أيوه، أنا كنت هناك. وده مكتوب في الورقة اللي معايا، ومحدش قال عكسه. أنا مش فاهم إنت عايز توصل لإيه.','أيوه، أنا كنت هناك. وده مكتوب في الورقة اللي معايا، ومحدش قال عكسه. أنا مش فاهمة إنت عايز توصل لإيه.');
+  }
+  state.log.push({charId,topic:'confront',text,ts:Date.now(),shift:isC});
+  return {text,shift:isC,voice:s.voice,charId};
+}
 /* ---------- flashback reconstruction ---------- */
 function buildFlash(C,sid){
   const s=C.cast.find(x=>x.id===sid), isC=sid===C.culprit;
@@ -567,6 +593,6 @@ function verifyLayer2(C){
   return {ok:errs.length===0,errs};
 }
 
-root.ENGINE={buildCase,solve,verify,verifyLayer2,norm,ar,clock,newState,ask,tone,matchTopic,REG,buildFlash};
+root.ENGINE={buildCase,solve,verify,verifyLayer2,norm,ar,clock,newState,ask,tone,matchTopic,REG,buildFlash,compare,confront};
 if(typeof module!=='undefined')module.exports=root.ENGINE;
 })(typeof globalThis!=='undefined'?globalThis:this);
