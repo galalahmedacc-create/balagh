@@ -363,3 +363,10 @@ body::before{background:
 .chips.wrap{align-items:flex-start;flex-wrap:wrap;overflow:visible;row-gap:7px}
 .chips.wrap .chip{flex:0 0 auto;max-width:100%;white-space:normal;line-height:1.55;text-align:right}
 .chips.wrap::after{content:'';flex:0 0 100%;height:0}
+/* contradiction tab: statements as slips, documents as a list */
+.stmt{display:block;width:100%;text-align:right;border:1px solid var(--rule);background:rgba(255,255,255,.22);padding:10px 12px;margin-bottom:8px;transition:border-color .16s,background .16s}
+.stmt b{display:block;font-family:var(--mono);font-size:8.5px;letter-spacing:1.6px;color:var(--stamp);margin-bottom:4px}
+.stmt span{display:block;font-family:var(--serif);font-size:14.5px;line-height:1.9;color:#1b1813}
+.stmt.on{border-color:#12100d;background:rgba(255,255,255,.4);box-shadow:inset 3px 0 0 var(--stamp)}
+.docrow{display:block;width:100%;text-align:right;border:1px solid var(--rule);background:transparent;padding:9px 12px;margin-bottom:6px;font-size:12.5px;color:var(--ink2)}
+.docrow.on{background:#12100d;color:#e9dfc7;border-color:#12100d}
