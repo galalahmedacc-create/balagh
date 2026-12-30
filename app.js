@@ -362,7 +362,7 @@ function renderCase(){
       <div class="cw">ليه: ${c.why}</div>
       <button class="btn btn-primary btn-sm" data-a="coachgo">${c.b}</button></div>`:'';})()}
    <div class="tabs">
-     ${[['evidence','الأدلة'],['people','المشتبهين'],['talk','الاستجواب'],['board','الدفتر']].map(([id,lb])=>{
+     ${[['evidence','الأدلة'],['people','المشتبهين'],['talk','الاستجواب'],['pairs','التناقض'],['board','الدفتر']].map(([id,lb])=>{
         const n=id==='talk'?ST.state.log.filter(x=>!x.me).length:0;
         return `<button class="tab ${TAB===id?'on':''}" data-tab="${id}">${lb}${n?`<span class="dot"></span>`:''}</button>`;}).join('')}
    </div>
@@ -403,6 +403,7 @@ function renderTab(){
   if(TAB==='evidence')body.innerHTML=tabEvidence();
   if(TAB==='people')body.innerHTML=tabPeople();
   if(TAB==='talk')body.innerHTML=tabTalk();
+  if(TAB==='pairs')body.innerHTML=tabPairs();
   if(TAB==='board')body.innerHTML=tabBoard();
   if(TAB==='accuse')body.innerHTML=tabAccuse();
   if(TAB==='layer2')body.innerHTML=tabLayer2();
@@ -505,6 +506,24 @@ function tabLayer2(){
         <span class="badge ${pick===c.id?'ok':''}">${pick===c.id?'مختار':'اختار'}</span></button>`).join('')}
     <div class="row" style="margin-top:14px"><button class="btn btn-primary" data-a="confirm2" style="${pick?'':'opacity:.5'}">اتهمه</button></div>`;
 }
+function tabPairs(){
+  const stmts=ST.state.log.filter(x=>!x.me&&x.topic==='alibi');
+  const docs=CASE.evidence.filter(evVisible);
+  const sel=ST.pair||{}, last=ST.pairResult;
+  const nm=id=>(CASE.cast.find(c=>c.id===id)||{name:''}).name.split(' ')[0];
+  return `
+   <div class="ghost-note">اختار جملة من اللي اتقالت في الاستجواب، وورقة من الملف، وشوف: الاتنين متوافقين ولا متناقضين.</div>
+   <div class="section-t">اللي اتقال</div>
+   <div class="chips wrap">${stmts.length?stmts.map((x,i)=>`<button class="chip ${sel.s===i?'on':''}" data-st="${i}">${nm(x.charId)}: ${x.text.slice(0,30)}…</button>`).join(''):'<div class="ghost-note">لسه محدش اتسأل عن الوقت. اسأل الأول.</div>'}</div>
+   <div class="section-t">الورق</div>
+   <div class="chips wrap">${docs.map(e=>`<button class="chip ${sel.e===e.id?'on':''}" data-se="${e.id}">${e.title}</button>`).join('')}</div>
+   <div class="row"><button class="btn btn-primary" data-a="cmp" style="${(sel.s!==undefined&&sel.e)?'':'opacity:.45'}">قارن</button></div>
+   ${last?`<div class="ev" style="margin-top:14px">
+      <div class="ev-top"><span class="ev-kind">${last.verdict==='contradiction'?'تناقض':last.verdict==='consistent'?'متوافق':'مفيش مقارنة'}</span><span class="ev-title">النتيجة</span></div>
+      <p>${last.text}</p>
+      ${last.verdict==='contradiction'?`<div class="ev-foot"><button class="icon-btn" data-a="confront">واجهه بكده</button></div>`:''}
+    </div>`:''}`;
+}
 function tabBoard(){
   const pins=ST.pinned.map(id=>CASE.evidence.find(e=>e.id===id)).filter(Boolean);
   return `
@@ -601,6 +620,10 @@ function wireCase(){
     if(fl){haptic(10);SFX.open();openFlash(fl.dataset.flash);return;}
     const tk=e.target.closest('[data-talk]');
     if(tk){haptic(8);SFX.tap();ST.talk=tk.dataset.talk;TAB='talk';renderCase();setTimeout(()=>{const q=$('#q');if(q)q.focus();},80);return;}
+    const stx=e.target.closest('[data-st]');
+    if(stx){ST.pair=Object.assign({},ST.pair,{s:+stx.dataset.st});save();renderTab();return;}
+    const sex=e.target.closest('[data-se]');
+    if(sex){ST.pair=Object.assign({},ST.pair,{e:sex.dataset.se});save();renderTab();return;}
     const q=e.target.closest('[data-q]');
     if(q){sendQ(q.dataset.q);return;}
     const b=e.target.closest('[data-a]'); if(!b)return;
@@ -617,6 +640,8 @@ function wireCase(){
     if(a==='coachgo'){const c=coachStep();if(c)c.go();return;}
     if(a==='confirm2'){if(ACCUSE&&ACCUSE.pick){const id=ACCUSE.pick;ACCUSE=null;commitLayer2(id);}else toast('اختار حد الأول');return;}
     if(a==='confirm'){if(ACCUSE&&ACCUSE.pick){const id=ACCUSE.pick;ACCUSE=null;commit(id);}else toast('اختار حد الأول');}
+    if(a==='cmp'){comparePair();return;}
+    if(a==='confront'){doConfront();return;}
     if(a==='cancelacc'){ACCUSE=null;TAB='evidence';renderCase();}
   };
   app.onclick=handler; bottom.onclick=handler;
@@ -626,6 +651,27 @@ function wireCase(){
   app.onkeydown=e=>{
     if(e.target.id==='q'&&e.key==='Enter'){e.preventDefault();const v=e.target.value.trim();if(v)sendQ(v);}
   };
+}
+function comparePair(){
+  const sel=ST.pair||{};
+  const stmts=ST.state.log.filter(x=>!x.me&&x.topic==='alibi');
+  const entry=stmts[sel.s];
+  if(!entry||!sel.e){toast('اختار جملة وورقة الأول');return;}
+  const r=E.compare(CASE,entry,sel.e);
+  ST.pairResult=r; P.active=ST; save(); haptic(12);
+  if(r.verdict==='contradiction'){SFX.pin();toast('تناقض');} else SFX.tap();
+  renderTab();
+}
+function doConfront(){
+  const sel=ST.pair||{};
+  const stmts=ST.state.log.filter(x=>!x.me&&x.topic==='alibi');
+  const entry=stmts[sel.s]; if(!entry)return;
+  ST.talk=entry.charId;
+  const res=E.confront(CASE,entry.charId,ST.state);
+  P.active=ST; save();
+  TAB='talk'; renderCase();
+  if(res.shift)toast('الرواية انكسرت');
+  speak(res.text,res.voice);
 }
 function voiceOf(id){const s=CASE.cast.find(x=>x.id===id);return s?s.voice:{pitch:1,rate:1};}
 function sendQ(q){
