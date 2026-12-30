@@ -514,11 +514,12 @@ function tabPairs(){
   return `
    <div class="ghost-note">اختار جملة من اللي اتقالت في الاستجواب، وورقة من الملف، وشوف: الاتنين متوافقين ولا متناقضين.</div>
    <div class="section-t">اللي اتقال</div>
-   <div class="chips wrap">${stmts.length?stmts.map((x,i)=>`<button class="chip ${sel.s===i?'on':''}" data-st="${i}">${nm(x.charId)}: ${x.text.slice(0,30)}…</button>`).join(''):'<div class="ghost-note">لسه محدش اتسأل عن الوقت. اسأل الأول.</div>'}</div>
+   ${stmts.length?stmts.map((x,i)=>`<button class="stmt ${sel.s===i?'on':''}" data-st="${i}">
+      <b>${nm(x.charId)}</b><span>${x.text}</span></button>`).join(''):'<div class="ghost-note">لسه محدش اتسأل عن الوقت. اسأل الأول.</div>'}
    <div class="section-t">الورق</div>
-   <div class="chips wrap">${docs.map(e=>`<button class="chip ${sel.e===e.id?'on':''}" data-se="${e.id}">${e.title}</button>`).join('')}</div>
-   <div class="row"><button class="btn btn-primary" data-a="cmp" style="${(sel.s!==undefined&&sel.e)?'':'opacity:.45'}">قارن</button></div>
-   ${last?`<div class="ev" style="margin-top:14px">
+   ${docs.map(e=>`<button class="docrow ${sel.e===e.id?'on':''}" data-se="${e.id}">${e.title}</button>`).join('')}
+   <div class="row" style="margin-top:14px"><button class="btn btn-primary" data-a="cmp" style="${(sel.s!==undefined&&sel.e)?'':'opacity:.45'}">قارن</button></div>
+   ${last?`<div class="ev" style="margin-top:16px">
       <div class="ev-top"><span class="ev-kind">${last.verdict==='contradiction'?'تناقض':last.verdict==='consistent'?'متوافق':'مفيش مقارنة'}</span><span class="ev-title">النتيجة</span></div>
       <p>${last.text}</p>
       ${last.verdict==='contradiction'?`<div class="ev-foot"><button class="icon-btn" data-a="confront">واجهه بكده</button></div>`:''}
