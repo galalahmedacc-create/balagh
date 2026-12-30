@@ -927,7 +927,7 @@ function reveal2(ok,pickedId){
     <div class="row"><button class="btn btn-primary" data-x="new">قضية تانية</button></div>
     <div class="row"><button class="btn btn-ghost" data-x="home">الملفات</button></div>
     ${ST.tutorial?`<div class="ev" style="margin-top:12px"><div class="ev-top"><span class="ev-kind">آخر الدرس</span><span class="ev-title">خلصت التوتوريال</span></div><p>دي كانت قضية تعليمية — من هنا القضايا بتبدأ من غير مساعدة، والملفات اللي بتحلها بتتحسب في ملفك.</p></div>`:''}
-    <div class="small" style="margin-top:14px">${ok?`الملف ده اتقفل بالكامل. أتعابك زادت ${E.ar(feeOf(CASE.level)+DEEP_BONUS)} ج — الإجمالي ${E.ar(P.fees||0)} ج.`:'الملف اتقفل، بس الحقيقة الكاملة فاتتك.'}</div>
+    <div class="small" style="margin-top:14px">${ST.tutorial?(ok?'قفلت الملف بالكامل. القضية دي تعليمية، فمفيش أتعاب ولا حساب في ملفك.':'الملف اتقفل، بس الحقيقة الكاملة فاتتك.'):(ok?`الملف ده اتقفل بالكامل. أتعابك زادت ${E.ar(feeOf(CASE.level)+DEEP_BONUS)} ج — الإجمالي ${E.ar(P.fees||0)} ج.`:'الملف اتقفل، بس الحقيقة الكاملة فاتتك.')}</div>
   </div></div>`;
   overlay.onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;const x=b.dataset.x;overlay.innerHTML='';haptic(10);
     if(x==='new')startCase(Math.floor(Math.random()*1e9),{});
